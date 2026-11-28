@@ -1,18 +1,16 @@
 # Focus
 
-- **Next session starts with (Fable designs, Opus codes):** branch `main`; #62 stage 3, `uart`. `gpio` and `i2c`
-  are done and proven on C6 boards. First: read `lib/uart.toit` and `ztoit.Uart`'s RX path in the fork's
-  `src/resources/ztoit.cc`; keep `ztoit.Uart` working (the Vindriktning app on f58c uses it). Then `spi`.
-- **Boards:** `~/workspace/board-alloc.md` (David's). 47a4 boots `tests/board/i2c_bmp180.toit`, which fails
-  there (no BMP180); jumper GPIO2 to GPIO11 (the silk labels sit one pin off). 6e60 is lent by rete and runs the
-  same build. f58c (owner "gw") is on msi USB with `build-i62-vin`: console, `ztoit` module, random fix.
-- **Fork:** `wip-plan2-fix-a` at 6b2a9a93, pushed as `zephyr-port`. Rerun `tools/fork-sdk.sh` after any fork
-  commit. `west` needs `~/zephyr-4.5/env.sh` and then ztoit's `env.sh`, in the same shell command.
-- **Tests:** `tools/test-qemu.py -d build-i62-qemu`: 383 of 436 (`tests/qemu/results-20261127e.txt`), ztoit's
+- **Next session starts with (Fable designs, Opus codes):** branch `main`; #62 stage 4, `spi`. `gpio`, `i2c` and
+  `uart` are done and proven on C6 boards (uart: addendum 2026-11-28). First: read `lib/spi.toit` and the
+  `spi` row of the 2026-11-27 addendum; chip select is a `gpio.Pin` driven by the primitive.
+- **Boards:** `~/workspace/board-alloc.md` (David's). 47a4 boots `tests/board/uart_loop.toit` (GPIO2 jumpered to
+  GPIO11). 6e60 is lent by rete, still on the i2c build. f58c (owner "gw") runs `build-i62-vin` at fork e76ea6fb.
+- **Fork:** `wip-plan2-fix-a` at e76ea6fb; check with `git ls-remote` whether it is pushed as `zephyr-port`.
+  Rerun `tools/fork-sdk.sh` after any fork commit. `west` needs only ztoit's `env.sh` (it sets `ZEPHYR_BASE`).
+- **Tests:** `tools/test-qemu.py -d build-i62-qemu`: 384 of 437 (`tests/qemu/results-20261128a.txt`), ztoit's
   own as `ztoit/<name>`. Board tests are boot containers: `-DCONTAINERS=…/tests/board/x.toit`, no hyphen in the name.
-- **`uart` has David's go (2026-11-28).** It must make the drop count readable with the port open (`errors`,
-  `ztoit.Uart.dropped`); then `vin_zephyr.toit` posts it as `obs/vin/drops` (porta needs a manifest rule: ask
-  rete), f58c is reflashed, and #54 closes. The app prints 16 lines a minute to the console: see #64.
+- **#54:** f58c posts `obs/vin/drops` (0 so far). It closes when porta's manifest rule is in: rete asked David
+  whether to redeploy gw's manifest now. The app prints 16 lines a minute to the console: see #64.
 - **Awaiting David:** is `obs/apps/once` = `erased` expected; restart a6b3's logger?; #37 resolder.
   ktau must move to `import ztoit` and the current fork. Untouched: David's changes in `~/workspaceToit/vindriktning`.
 - **Decided:** standard libraries on devicetree-routed pins, bus pins as numbers, transfers on the VM thread,
