@@ -18,4 +18,4 @@
   ztoit keeps its fork, upstream by `cherry-pick -x` (2026-11-26-toit-upstream-divergence.md). Remote console:
   nodus-toit design, addendum 2026-11-27. Board priority nRF, C6, WROOM-32. Never halt a running nRF (#23).
 - **Open:** P2 #62, #61, #37, #23, #18, #12, #8, #4. P3 #2, #3, #5, #9–#11, #14–#17, #20–#22, #26,
-  #27, #29, #33, #39, #40, #43–#46, #48–#50, #53, #55–#60, #63–#67, #69–#71.
+  #27, #29, #33, #39, #40, #43–#46, #48–#50, #53, #55–#60, #63–#67, #69–#71, #72.
