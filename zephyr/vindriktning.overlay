@@ -1,6 +1,8 @@
 /* The Vindriktning (#52): the PM1006-like sensor's TX, through a 5 V -> 3.3 V
  * divider, on GPIO21 (the wiring of ~/workspaceToit/vindriktning). GPIO21 is
- * the board's I2C SDA, so i2c0 is off. Receive only: uart2 gets no TX pin. */
+ * the board's I2C SDA, so i2c0 is off. Receive only: uart2 gets no TX pin.
+ * ztoit.Uart "uart2" opens it through Toit's uart library, by the
+ * ztoit,buses child below (#62). */
 &i2c0 {
 	status = "disabled";
 };
@@ -19,4 +21,11 @@
 	current-speed = <9600>;
 	pinctrl-0 = <&uart2_vin>;
 	pinctrl-names = "default";
+};
+
+&ztoit_buses {
+	uart2 {
+		controller = <&uart2>;
+		rx = <21>;
+	};
 };

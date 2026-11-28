@@ -273,3 +273,34 @@ timeout. A long SPI transfer (a display frame) is the case that would earn the w
 - Each stage reports flash and RAM against the build before it, for the C6 and the nRF52840 dongle.
 
 **Order:** `gpio`, `i2c`, `uart`, `spi`; one fork commit and one ztoit commit per stage.
+
+## Addendum 2026-11-28: the `uart` stage (#62, #54)
+
+Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, async DMA API, run-time pinctrl).
+`src/resources/uart_zephyr.cc` is the fork's own, on Zephyr's interrupt-driven API.
+
+- **A port opens the `ztoit,buses` child that names its pins.** A child is a UART when it names `tx` or `rx`.
+  Each pin given to `uart.Port` must equal the child's; a pin not given is not claimed, and its direction is not
+  started. `rts`, `cts`, inversion and any mode but `MODE-UART` fail `INVALID_ARGUMENT`; a `gpio.Pin` is refused
+  as in `i2c`. Pins are claimed without the `reserved-pins` check and released without reconfiguring.
+- **By label too.** `uart.Port "uart2" --baud-rate=…` (the library's device-path constructor) opens the child
+  whose controller has that node label, with every pin the child names. This is what `ztoit.Uart` needs.
+- **Receive:** the ISR moves the driver's FIFO into the port's ring and sets the read state; no polling. The
+  ring is allocated at open, 768 B, or 4096 B with `--large-buffers` (the sizes `lib/uart.toit` documents).
+- **Transmit:** `write` copies into a 256 B ring and returns the count taken; the TX-ready interrupt drains it
+  and sets the write state when it empties. `flush` returns when the ring is empty. Cost: the driver's own FIFO
+  (128 B on Espressif) may still be shifting out, so a baud change or a close right after `flush` can cut it.
+  Break (`--break-length`, `wait-for-break`), control flags and the console port are `UNIMPLEMENTED`.
+- **`errors` is a lower bound on bytes lost:** the bytes that found the ring full, plus one for each overrun the
+  driver reports (`uart_err_check`), where the hardware lost at least one byte. Readable while open; never reset.
+- **`ztoit.Uart` becomes a Toit wrapper** over `uart.Port` by label: `read`, `dropped` (new, = `errors`), and
+  `close`, which still returns the count. The global ring and the `uart_open`/`uart_read`/`uart_close`
+  primitives of the `ztoit` module go. Two changes for its users: the board needs the `toit,platform` and
+  `ztoit,buses` nodes (the WROOM-32 gets them with this stage; the Vindriktning's child is in
+  `vindriktning.overlay`), and a second open of the same UART throws `ALREADY_IN_USE` instead of taking it
+  over. A killed container's port is closed with its process, which is what the take-over was for.
+- **Needs** `CONFIG_UART_INTERRUPT_DRIVEN` (a build error names it when a UART child exists without it). The
+  console UART must not be listed as a child.
+- **Proof:** QEMU on `zephyr,uart-emul` with its `loopback` property (echo, a flush, an overfilled ring whose
+  `errors` equals the bytes written minus the ring size); the C6 with uart1 on the GPIO2–GPIO11 jumper, routed
+  in a test overlay, not the board's; then the Vindriktning on f58c reporting `dropped`.

@@ -6,9 +6,11 @@ description: |
   numbers its pinctrl routes (ztoit#62; docs/design/zephyr-port.md, addendum
   2026-11-27). One child per controller. Pin numbers are Toit's, 32 x port +
   pin, as in toit,platform. A child's kind is the pins it names: sda and scl
-  make it I2C. Toit's i2c.Bus opens the child whose sda and scl are the pins
-  it is given. Pins are not re-routed: these properties must match the
-  controller's pinctrl.
+  make it I2C, tx or rx a UART. Toit's i2c.Bus opens the child whose sda and
+  scl are the pins it is given; uart.Port the child whose tx and rx are the
+  pins it is given, or whose controller has the node label it is given. The
+  console UART must not be a child. Pins are not re-routed: these properties
+  must match the controller's pinctrl.
 include: base.yaml
 child-binding:
   description: One controller and the Toit pin numbers its pinctrl routes.
@@ -23,3 +25,9 @@ child-binding:
     scl:
       type: int
       description: I2C clock pin.
+    tx:
+      type: int
+      description: UART transmit pin.
+    rx:
+      type: int
+      description: UART receive pin.

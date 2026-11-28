@@ -5,7 +5,12 @@
  * An emulated I2C controller with an AT24 EEPROM emulator at 0x50, which
  * Toit's i2c library opens on pins 4 (sda) and 5 (scl): an emulated bus has
  * no pins, so these numbers stand for a board's pinctrl routing.
- * tests/qemu/i2c-test.toit uses it. */
+ * tests/qemu/i2c-test.toit uses it.
+ * An emulated UART with its TX looped back to its RX, which Toit's uart
+ * library opens on pins 2 (tx) and 3 (rx), or by its label, uart_emul0; the
+ * pins stand for a board's pinctrl routing, as the I2C bus's do.
+ * tests/qemu/uart-drain.c empties its TX FIFO, which nothing else reads.
+ * tests/qemu/uart-test.toit uses it. */
 / {
 	gpio_emul0: gpio-emul-0 {
 		compatible = "zephyr,gpio-emul";
@@ -31,8 +36,9 @@
 		compatible = "toit,platform";
 		gpio-ports = <&gpio_emul0 &gpio_emul1>;
 		/* 7 stands for a board's flash or console pin: needs
-		 * --allow-restricted. 4 and 5 are the I2C bus's, as on a board. */
-		reserved-pins = <4 5 7>;
+		 * --allow-restricted. 4 and 5 are the I2C bus's, 2 and 3 the
+		 * UART's, as on a board. */
+		reserved-pins = <2 3 4 5 7>;
 	};
 
 	i2c_emul0: i2c@100 {
@@ -53,12 +59,24 @@
 		};
 	};
 
+	uart_emul0: uart-emul {
+		compatible = "zephyr,uart-emul";
+		status = "okay";
+		current-speed = <115200>;
+		loopback;
+	};
+
 	ztoit-buses {
 		compatible = "ztoit,buses";
 		i2c0 {
 			controller = <&i2c_emul0>;
 			sda = <4>;
 			scl = <5>;
+		};
+		uart-emul0 {
+			controller = <&uart_emul0>;
+			tx = <2>;
+			rx = <3>;
 		};
 	};
 

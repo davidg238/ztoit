@@ -1,0 +1,36 @@
+/* Board test build only (ztoit#62, tests/board/uart_loop.toit): the C6
+ * devkit's uart1 on a jumper, TX GPIO2 to RX GPIO11 (the silk labels sit one
+ * pin off), for Toit's standard uart library. Not in the board overlay: the
+ * jumper is the test's wiring, not the board's.
+ *   west build ... -DCONTAINERS=$PWD/tests/board/uart_loop.toit
+ *     -DEXTRA_DTC_OVERLAY_FILE=$PWD/tests/board/uart_loop.overlay
+ *     -DEXTRA_CONF_FILE=...;$PWD/tests/board/uart_loop.conf */
+&pinctrl {
+	uart1_loop: uart1_loop {
+		group1 {
+			pinmux = <UART1_TX_GPIO2>;
+			output-high;
+		};
+		group2 {
+			pinmux = <UART1_RX_GPIO11>;
+			bias-pull-up;
+		};
+	};
+};
+
+&uart1 {
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart1_loop>;
+	pinctrl-names = "default";
+};
+
+/ {
+	ztoit-buses {
+		uart1 {
+			controller = <&uart1>;
+			tx = <2>;
+			rx = <11>;
+		};
+	};
+};
