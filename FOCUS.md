@@ -10,8 +10,10 @@
   commit. `west` needs `~/zephyr-4.5/env.sh` and then ztoit's `env.sh`, in the same shell command.
 - **Tests:** `tools/test-qemu.py -d build-i62-qemu`: 383 of 436 (`tests/qemu/results-20261127e.txt`), ztoit's
   own as `ztoit/<name>`. Board tests are boot containers: `-DCONTAINERS=…/tests/board/x.toit`, no hyphen in the name.
-- **Awaiting David:** go for `uart` (it must also let the app report the UART drop count: #54 stays
-  open until then); is `obs/apps/once` = `erased` expected; restart a6b3's logger?; #37 resolder.
+- **`uart` has David's go (2026-11-28).** It must make the drop count readable with the port open (`errors`,
+  `ztoit.Uart.dropped`); then `vin_zephyr.toit` posts it as `obs/vin/drops` (porta needs a manifest rule: ask
+  rete), f58c is reflashed, and #54 closes. The app prints 16 lines a minute to the console: see #64.
+- **Awaiting David:** is `obs/apps/once` = `erased` expected; restart a6b3's logger?; #37 resolder.
   ktau must move to `import ztoit` and the current fork. Untouched: David's changes in `~/workspaceToit/vindriktning`.
 - **Decided:** standard libraries on devicetree-routed pins, bus pins as numbers, transfers on the VM thread,
   `toit,platform` + `ztoit,buses` nodes (zephyr-port.md, addendum 2026-11-27). Module and library are `ztoit`;
