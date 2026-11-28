@@ -9,13 +9,13 @@
   Rerun `tools/fork-sdk.sh` after any fork commit. `west` needs only ztoit's `env.sh` (it sets `ZEPHYR_BASE`).
 - **Tests:** `tools/test-qemu.py -d build-i62-qemu`: 384 of 437 (`tests/qemu/results-20261128a.txt`), ztoit's
   own as `ztoit/<name>`. Board tests are boot containers: `-DCONTAINERS=…/tests/board/x.toit`, no hyphen in the name.
-- **#54:** f58c posts `obs/vin/drops` (0 so far). It closes when porta's manifest rule is in: rete asked David
-  whether to redeploy gw's manifest now. The app prints 16 lines a minute to the console: see #64.
+- **#54 is closed:** porta serves `obs/vin/drops` from f58c (0 so far; rule in rete 672dc903). Read it with
+  `ssh gw85224-01 'cd ~/porta-v2 && ./porta-533 --db soak-2026-08-04.db get 7c9ebdd8f58c'`. Console rate: #64.
 - **Awaiting David:** is `obs/apps/once` = `erased` expected; restart a6b3's logger?; #37 resolder.
   ktau must move to `import ztoit` and the current fork. Untouched: David's changes in `~/workspaceToit/vindriktning`.
 - **Decided:** standard libraries on devicetree-routed pins, bus pins as numbers, transfers on the VM thread,
   `toit,platform` + `ztoit,buses` nodes (zephyr-port.md, addendum 2026-11-27). Module and library are `ztoit`;
   ztoit keeps its fork, upstream by `cherry-pick -x` (2026-11-26-toit-upstream-divergence.md). Remote console:
   nodus-toit design, addendum 2026-11-27. Board priority nRF, C6, WROOM-32. Never halt a running nRF (#23).
-- **Open:** P2 #62, #61, #54, #37, #23, #18, #12, #8, #4. P3 #2, #3, #5, #9–#11, #14–#17, #20–#22, #26,
+- **Open:** P2 #62, #61, #37, #23, #18, #12, #8, #4. P3 #2, #3, #5, #9–#11, #14–#17, #20–#22, #26,
   #27, #29, #33, #39, #40, #43–#46, #48–#50, #53, #55–#60, #63–#67, #69–#71.
