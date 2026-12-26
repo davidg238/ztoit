@@ -319,8 +319,11 @@ Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, as
   and voltages come from them. The ADP5360 PMIC is
   left out of the devicetree: its BUCK output is the nRF9160's own supply, and Zephyr 4.5's
   `regulator_adp5360_init` writes the BUCK config register with the enable bit clear (3.2.4's kept it), so the chip
-  would cut its own power at every boot. The supplies keep whatever the PMIC holds.
+  would cut its own power at every boot (#75). The supplies keep whatever the PMIC holds.
 - **Console:** `uart0`, which the nRF52840's factory bridge firmware passes to USB. Fallback: RTT over SWD.
 - **Flash:** app, then `toit_partition`, then storage; sizes are in the board overlay. The heap starts at the XIAO's.
 - **Random numbers:** Zephyr 4.5 has no entropy driver for the secure nRF9160, so stage 1 uses the timer generator, as
   the RP2350B does. Stage 2 needs a real source before any key is made.
+- **Measured (2026-12-25, `hello.toit`):** flash 248908 B of 640 KB, static RAM 112520 B of 256 KB, the 80 KB heap
+  included. First boot installs both programs in 0.9 s; a reset finds them in the registry. The console is the first
+  USB port (`if00`). `tests/board/thingy91_led.toit` passes, and `gpio.Pin 12` throws `RESTRICTED_PIN`.

@@ -79,7 +79,7 @@
 /* The ADP5360 PMIC (i2c2: SDA 11, SCL 12, address 0x46) is left out on purpose.
  * Its BUCK output is this chip's own supply, and Zephyr 4.5's
  * regulator_adp5360_init() writes the BUCK config register with the enable bit
- * clear: the chip would cut its own power at every boot (ztoit#74). */
+ * clear: the chip would cut its own power at every boot (ztoit#75). */
 
 &flash0 {
 	partitions {
