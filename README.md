@@ -112,8 +112,8 @@ agent confs below in place of `prj_ble.conf`.
 Thingy:91 (nRF9160, Zephyr 4.5): `west build -b thingy91/nrf9160 -d build-thingy91 ztoit/zephyr`, then
 `west flash -d build-thingy91` with a J-Link on its debug connector. This replaces the factory firmware on the nRF9160.
 Console is the first of the board's two USB serial ports (its nRF52840 keeps the factory bridge firmware). No modem yet,
-and the RNG is Zephyr's non-cryptographic timer generator (#74). Battery charging is not set up: the PMIC
-is left alone (#75), so do not count on the battery being charged.
+and the RNG is Zephyr's non-cryptographic timer generator (#74). The board's `board.c` turns on the PMIC's
+3.3 V output and battery charger at boot and prints both results.
 
 Thread: copy `zephyr/prj_thread.local.conf.example` to `prj_thread.local.conf`, fill in your network's
 dataset, and add `-DEXTRA_CONF_FILE="prj_thread.conf;prj_thread.local.conf"` (C6, nRF52840 or nRF54L15). The node joins on
