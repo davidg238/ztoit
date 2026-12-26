@@ -4,7 +4,7 @@ A port spike: the [Toit](https://toitlang.org) v2.0.0 virtual machine running as
 
 **What the spike shows:**
 
-- **The Toit interpreter runs on Zephyr**, on five SoCs (weakest first):
+- **The Toit interpreter runs on Zephyr**, on six SoCs (weakest first):
 
   | SoC (CPU) | Link shown | IP | Toit heap | RAM | C heap | Program space | Runs from flash | Installs over the air |
   |---|---|---|---|---|---|---|---|---|
@@ -12,6 +12,7 @@ A port spike: the [Toit](https://toitlang.org) v2.0.0 virtual machine running as
   | ESP32-C6 (RISC-V) | Thread | IPv6 | 160 KB | 427 KB, one region | ~90 KB | 4 MB | yes | yes |
   | nRF52840 (Cortex-M4) | Thread | IPv6 | 80 KB | 256 KB, one region | ~72 KB | 240 KB | yes | no |
   | nRF54L15 (Cortex-M33) | Thread; Bluetooth LE, via a phone relay | IPv6 (BLE: UDP only) | 80 KB | 256 KB, one region | ~85 KB (BLE build) | 588 KB | yes | yes (Thread) |
+  | nRF9160 (Cortex-M33), in the Thingy:91 | none yet | — | 80 KB | 256 KB, one region | ~146 KB (`hello.toit`, no link) | 352 KB | yes | no |
   | RP2350B (Cortex-M33) | none | — | 160 KB | 520 KB, one region | ~197 KB | 128 KB, in RAM | no | no |
 
   - "Link shown" is what ztoit has run on the board, not everything the chip has: the C6 also has WiFi, which
@@ -23,7 +24,8 @@ A port spike: the [Toit](https://toitlang.org) v2.0.0 virtual machine running as
     heap (312 B unassigned), so the Toit heap cannot grow. 100 sleeping tasks do not fit in it (#3).
   - Measured on the builds in use: the WROOM-32 (WiFi + agent) 2026-11-22 and the nRF54L15 (push to talk)
     2026-11-21 on Zephyr 4.5; the C6 (Thread + agent), the nRF52840 dongle (Thread soak) and the RP2350B
-    (benchmark) 2026-11-17 on Zephyr 4.2, not yet re-measured on 4.5.
+    (benchmark) 2026-11-17 on Zephyr 4.2, not yet re-measured on 4.5;
+    the nRF9160 2026-12-25 on 4.5.
 
   Stock Toit needed one VM change, in the flash registry; the rest is new Zephyr platform code, plus the
   `zephyr` primitive module (appended after the stock modules, so a forked compiler is needed for now).
@@ -110,7 +112,8 @@ agent confs below in place of `prj_ble.conf`.
 Thingy:91 (nRF9160, Zephyr 4.5): `west build -b thingy91/nrf9160 -d build-thingy91 ztoit/zephyr`, then
 `west flash -d build-thingy91` with a J-Link on its debug connector. This replaces the factory firmware on the nRF9160.
 Console is the first of the board's two USB serial ports (its nRF52840 keeps the factory bridge firmware). No modem yet,
-and the RNG is Zephyr's non-cryptographic timer generator (#74).
+and the RNG is Zephyr's non-cryptographic timer generator (#74). Battery charging is not set up: the PMIC
+is left alone (#75), so do not count on the battery being charged.
 
 Thread: copy `zephyr/prj_thread.local.conf.example` to `prj_thread.local.conf`, fill in your network's
 dataset, and add `-DEXTRA_CONF_FILE="prj_thread.conf;prj_thread.local.conf"` (C6, nRF52840 or nRF54L15). The node joins on
