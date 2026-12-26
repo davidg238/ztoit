@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_THINGY91
+	select SOC_NRF9160_SICA

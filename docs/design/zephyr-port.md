@@ -304,3 +304,23 @@ Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, as
 - **Proof:** QEMU on `zephyr,uart-emul` with its `loopback` property (echo, a flush, an overfilled ring whose
   `errors` equals the bytes written minus the ring size); the C6 with uart1 on the GPIO2–GPIO11 jumper, routed
   in a test overlay, not the board's; then the Vindriktning on f58c reporting `dropped`.
+
+## Addendum 2026-12-25 — Thingy:91 (nRF9160), stage 1: the VM runs (#74)
+
+- **Goal:** `hello.toit` prints and a Toit program blinks an LED. Not in this stage: the modem, the sensors, the
+  agent, any change to the board's nRF52840.
+- **Secure-only.** One image linked at 0x0, no MCUboot and no TF-M. Nordic's modem library needs a non-secure build,
+  so stage 2 (LTE) moves the image under a secure one and gives up part of the RAM to it and to the modem.
+- **Tree: Zephyr 4.5**, the one tree (#47). *Considered:* the nRF Connect SDK 3.2.4, which has the board and the
+  modem library, but is Zephyr 4.2.99 with Mbed TLS 3.6: a second tree, and ztoit is on Mbed TLS 4. The cost is
+  carrying Nordic's modem glue in stage 2.
+- **Board:** Zephyr 4.5 has the SoC but not the board, so `thingy91` is an out-of-tree board in this repo, adapted from
+  Zephyr's nRF9160 DK (Apache-2.0); Nordic's `thingy91` files are under its 5-Clause licence, so only pin numbers
+  and voltages come from them. The ADP5360 PMIC is
+  left out of the devicetree: its BUCK output is the nRF9160's own supply, and Zephyr 4.5's
+  `regulator_adp5360_init` writes the BUCK config register with the enable bit clear (3.2.4's kept it), so the chip
+  would cut its own power at every boot. The supplies keep whatever the PMIC holds.
+- **Console:** `uart0`, which the nRF52840's factory bridge firmware passes to USB. Fallback: RTT over SWD.
+- **Flash:** app, then `toit_partition`, then storage; sizes are in the board overlay. The heap starts at the XIAO's.
+- **Random numbers:** Zephyr 4.5 has no entropy driver for the secure nRF9160, so stage 1 uses the timer generator, as
+  the RP2350B does. Stage 2 needs a real source before any key is made.

@@ -1,4 +1,6 @@
 cmake_minimum_required(VERSION 3.20.0)
+# boards/nordic/thingy91 (#74) is ztoit's own board.
+list(APPEND BOARD_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 list(APPEND ZEPHYR_EXTRA_MODULES ${CMAKE_CURRENT_SOURCE_DIR}/../modules/toit)
 # The VM core's crypto on Zephyr 4.5's Mbed TLS 4 / TF-PSA-Crypto.
 list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/crypto_mbedtls4.conf)
