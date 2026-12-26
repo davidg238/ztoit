@@ -332,3 +332,92 @@ Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, as
 - **Measured (2026-12-25, `hello.toit`):** flash 248908 B of 640 KB, static RAM 112520 B of 256 KB, the 80 KB heap
   included. First boot installs both programs in 0.9 s; a reset finds them in the registry. The console is the first
   USB port (`if00`). `tests/board/thingy91_led.toit` passes, and `gpio.Pin 12` throws `RESTRICTED_PIN`.
+
+## Addendum 2026-12-26 — Thingy:91, stage 2: UDP over LTE (#76)
+
+**Goal:** a Toit program on the Thingy:91 sends UDP datagrams over LTE and gets them back from an echo server.
+Not in this stage: GNSS, the agent, TLS, power saving (PSM, eDRX), modem firmware updates, NB-IoT.
+
+**What goes under the app: our own small secure image**
+
+Nordic's modem library runs only in a non-secure image, so a secure one must boot first and hand over.
+
+| Considered | RAM left for the app | Why (not) |
+|---|---|---|
+| **Our own secure image** (chosen by David, 2026-12-26) | 230 KB | one Zephyr tree; we own the TrustZone setup code |
+| TF-M as Zephyr 4.5 carries it | 128 KB by default, with 40 KB more for the modem | a new module to carry; no hardware random source found in its nRF91 files; the 80 KB heap leaves little |
+| nRF Connect SDK 3.2.4 for this board | about 206 KB with its minimal TF-M | the second tree that stage 1 rejected, on Mbed TLS 3.6 |
+
+- **It is a Zephyr app**, `zephyr/secure/`, built with `CONFIG_TRUSTED_EXECUTION_SECURE`, no threads and no system
+  clock. It does four things: gives memory, peripherals, pins and interrupts to the non-secure side (SPU, NVIC);
+  gives the modem non-secure access; offers one secure call, `secure_random(buffer, length)`; jumps to the app.
+- **It protects nothing.** Everything except its own flash, its RAM and the CryptoCell belongs to the app. It exists
+  because the modem library needs it. Keys get no more protection than on the other boards.
+- **`secure_random` checks its arguments:** the whole buffer must be non-secure RAM, or it returns an error.
+- **Faults and resets stay the app's:** HardFault, BusFault and NMI go to the non-secure side, and the app may
+  reset the chip, so ztoit's crash output works as before. A SecureFault prints its address and resets.
+- **Built and flashed on its own**, before the app. The app's build takes the secure build's directory for the
+  secure call's link library. It changes rarely, and a normal `west flash` writes only the app.
+
+**Memory**
+
+| Flash | Size | | RAM | Size | |
+|---|---|---|---|---|---|
+| `0x00000` | 32 KB | secure image (one SPU region) | `0x20000000` | 8 KB | secure image (one SPU region) |
+| `0x08000` | 608 KB | app | `0x20002000` | 18 KB | shared with the modem |
+| `0xa0000` | 352 KB | `toit_partition`, not moved | `0x20006800` | 230 KB | app |
+| `0xf8000` | 32 KB | storage, not moved | | | |
+
+- The modem reads only the lower 128 KB of RAM, so its share sits right above the secure image. Its size is the
+  library's defaults: 1256 B control, 8320 B send, 8192 B receive, no trace.
+- Stage 1's app used 112520 B of RAM, heap included. The heap stays at 80 KB here; the spare RAM is measured at the
+  end, not spent in advance.
+
+**Random numbers:** Nordic's `nrf_cc310_platform` library (binary, the no-interrupts build) in the secure image
+drives the CryptoCell's hardware generator. A small Zephyr entropy driver in the app calls `secure_random`.
+This replaces the timer generator, which goes from the board's conf in the same commit.
+
+**Nordic's code stays out of this repo.** The modem library and its glue are under Nordic's 5-Clause licence
+(Nordic chips only). `west.yml` gets `sdk-nrf` and `nrfxlib`, pinned to 3.2.4's revisions, in a group that is off by
+default, so other boards do not fetch them. ztoit's module compiles the few glue files it needs by path
+(`nrf_modem_lib.c`, `nrf_modem_os.c`, `nrf9x_sockets.c`, `fault.c`, `sanity.c`); neither repo is loaded as a Zephyr
+module, which would bring in all of Nordic's Kconfig. ztoit supplies the options they read, and the `pm_config.h`
+they expect, generated from the devicetree. What Zephyr 4.5 breaks in them (they target 4.2.99) is fixed by a
+patch in `patches/`.
+
+**Sockets:** the glue registers the modem as Zephyr's offloaded socket provider, so `udp_zephyr.cc` stays as it is.
+Read in the code, not yet run: `ZsockEventSource` polls sockets together with its wake `eventfd`, which offloaded
+sockets often refuse; Nordic's glue implements the ordinary poll calls, so the mix should work. The receive
+primitive also needs the modem to support a non-blocking peek. IPv4 only, with Zephyr's own IP stack left out.
+
+**The link:** `net.open` gets an LTE branch beside Thread's and WiFi's in the fork's `ztoit.cc`.
+
+- The first open starts the modem library, selects LTE-M, sets the APN and turns the radio on. The link is up when
+  the modem reports registration, home or roaming. Closing the last user turns the radio off (`AT+CFUN=4`).
+- AT commands can block, so they run on a work queue; the VM thread waits for an event, as for Thread.
+- The APN is a Kconfig string, set for the SIM in use (Hologram). It is not a secret; a SIM's numbers are never
+  printed or committed.
+- A first registration can take minutes while the modem scans. The open timeout is one constant, set from what the
+  first runs show; the error says whether the SIM, the registration or the modem failed.
+
+**Order, each step proven before the next**
+
+1. **Boot.** Secure image, then `hello.toit` non-secure. Proof: hello and the LED program run; a deliberate read of
+   secure RAM faults; a software reset restarts cleanly; reflashing the same app keeps the installed programs.
+2. **Random.** Proof: two boots give different bytes, and a secure-RAM pointer is refused.
+3. **Modem.** The library starts and `AT+CGMR` returns the modem's firmware version. No SIM needed. If that firmware
+   is too old for the library, stop here: updating it is a separate decision.
+4. **Link.** With an activated SIM, `net.open` returns and reports an address.
+5. **Echo.** `tests/board/lte_echo.toit`: 100 datagrams, with losses and round-trip times reported, then close and
+   reopen. The echo server is reached through a router port forward that is open only during the test.
+
+Steps 1 and 3 carry the risk. If step 1 or the glue will not work on Zephyr 4.5, the fallback is the 3.2.4 tree.
+
+**Not known yet**
+
+- Whether USB power alone covers the modem's transmit peaks; the board has no battery (#74). A reset or brown-out
+  while registering is the sign to look for.
+- The modem firmware version on this board, and whether it fits library 3.2.
+- Whether LTE-M coverage reaches the bench.
+
+**Report at the end:** flash and RAM of both images against stage 1's app, and the time to register.
