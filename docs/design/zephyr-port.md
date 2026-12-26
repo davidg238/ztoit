@@ -323,6 +323,8 @@ Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, as
   PMIC wholly alone was wrong. Its 3.3 V output and charger are off after a power cycle (read over I2C); the
   factory firmware's settings had survived our flashes and hidden that. `board.c` sets the enable bit of each
   (`0x2B`, `0x07`), keeps the chip's own voltage and charge limits, and never writes the BUCK registers.
+- **Power, as tested 2026-12-26:** a cold start on USB works, with or without a battery fitted. A start without USB and
+  charging are untested: the board's battery is dead (10 mV) and removed until a replacement comes (#74).
 - **Console:** `uart0`, which the nRF52840's factory bridge firmware passes to USB. Fallback: RTT over SWD.
 - **Flash:** app, then `toit_partition`, then storage; sizes are in the board overlay. The heap starts at the XIAO's.
 - **Random numbers:** Zephyr 4.5 has no entropy driver for the secure nRF9160, so stage 1 uses the timer generator, as
