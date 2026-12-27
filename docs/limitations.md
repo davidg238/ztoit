@@ -1,7 +1,7 @@
 # Limitations
 
 What ztoit does not do, or does badly, taken from the open [issues](https://github.com/davidg238/ztoit/issues) on
-2026-12-27. One line each; the issue has the measurement and the record. An issue is a photograph of the code on the
+2026-12-27, the code review of that day included (#85 to #89). One line each; the issue has the measurement and the record. An issue is a photograph of the code on the
 day it was filed, so read the issue before relying on a line here. What works is in the [README](../README.md).
 
 ## Not built
@@ -21,7 +21,8 @@ day it was filed, so read the issue before relying on a line here. What works is
 ## Networking
 
 - One link and one address family per build ([boards.md](boards.md), "Links").
-- LTE is IPv4 only (#82), with no TCP half-close and no socket addresses.
+- LTE is IPv4 only (#82), with no TCP half-close and no socket addresses. Registered with no address, it may not
+  ask again (#89, read from the code).
 - WiFi has shown UDP only. Bluetooth LE carries UDP only, through a bonded phone, and holds the fast connection
   interval all the time (#46).
 - TLS 1.2 has run over LTE only, and refuses while the clock is not set (#80).
@@ -42,11 +43,19 @@ day it was filed, so read the issue before relying on a line here. What works is
 
 ## Installs and the agent
 
-- No check that an image was compiled by the SDK the firmware was built from (#58).
+- No check that an image was compiled by the SDK the firmware was built from (#58). The build has the same gap: after
+  a fork commit an incremental build keeps the old images.
 - Rebuilding the firmware's Toit images gives them new ids, and the boot rule then erases the installed programs.
 - A built-in image that a newer firmware no longer carries stays installed and runs (#65).
 - On the C6, replacing a program once left the old one running beside the new one (#40). A refused install after
-  the erase leaves a record that names an erased program (#39, read from the code).
+  the erase leaves a record that names an erased program, and one flash error counts as a refusal (#39, read from
+  the code). A reset during the boot install can install a second copy (#40, read from the code).
+- Two goals that are both refused evict each other: staging is erased and pulled again at every check-in (#85, read
+  from the code).
+- The signature covers the image's hash only, over plain CoAP: an image signed earlier can be offered again, as an
+  older version or under another name (#87).
+- A failed settings write is not noticed (#86). After 24.8 days up, a fetch loses its grace time when the program
+  closes the network (#88).
 - A push lost before a later one is acknowledged is never stored (#55).
 - A console backlog drains slower than a chatty node prints; the rest is reported as lost lines (#64).
 - A slow check-in at link-down holds the VM thread, so UART input can overflow (#56, not observed).
