@@ -1,6 +1,7 @@
 # ztoit — the Toit VM on Zephyr
 
-Spike: run the Toit VM core (from `~/workspaceToit/toit-v2.0.0`) under Zephyr on ESP32-C6, reusing rete's backend seams (`~/workspace/rete/nodus/oevm/src/*_backend.h`).
+ztoit runs the Toit v2.0.0 VM as a Zephyr application, on the boards in the README. The VM is the fork in
+`~/workspaceToit/toit-v2.0.0` (branch `zephyr-port`); the backend seams come from rete (`~/workspace/rete/nodus/oevm/src/*_backend.h`).
 
 @FOCUS.md
 

@@ -56,7 +56,6 @@ firmware itself over the air, `spi`, battery power on the Thingy:91. The full li
 | Example programs | [zephyr/toit/](zephyr/toit/), [tests/board/](tests/board/) |
 | The Zephyr module, and the application | [modules/toit/](modules/toit/), [zephyr/](zephyr/) |
 | The VM's changes | the Toit fork's [`zephyr-port`](https://github.com/davidg238/toit/tree/zephyr-port) branch |
-| Early experiments and benchmarks (removed from the tree; the last commit with them) | [spike/](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike) |
 
 The backend seams come from [rete](https://github.com/davidg238/rete).
 
