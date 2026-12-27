@@ -44,6 +44,7 @@
 #endif
 
 #include "console.h"
+#include "goal.h"
 #include "msg.h"
 #include "obs.h"
 #include "store.h"
@@ -202,26 +203,28 @@ static void refuse(const char* why) {
   resync();
 }
 
-// A goal/apps/<name> row: does it start, continue or replace a fetch?
+// A goal/apps/<name> row: goal.c decides, this acts on it.
 static void consider(const char* name, const struct msg_app* app) {
   struct store_app installed;
-  bool same_name = stage.state != 0 && strcmp(stage.name, name) == 0;
-  if (store_app_load(name, &installed) && memcmp(installed.hash, app->hash, STAGE_HASH_SIZE) == 0) {
-    if (same_name && (stage.state == STAGE_FETCHING || stage.state == STAGE_REFUSED)) {
-      printk("agent: %s: the goal is the installed image again: %s dropped\n", name,
-             stage.state == STAGE_REFUSED ? "refusal" : "fetch");
-      if (stage.state == STAGE_REFUSED) refused_report(name);  // #running again
-      stage.state = 0;
-      store_stage_clear();
-      resync();
+  bool have = store_app_load(name, &installed);
+  enum goal_action action = goal_decide(name, app->hash, app->size, &stage, have ? &installed : NULL,
+                                        staging == NULL ? 0 : staging->size);
+  if (action == GOAL_NOTHING) {
+    if (stage.state == STAGE_REFUSED && strcmp(stage.name, name) == 0 &&
+        memcmp(stage.hash, app->hash, STAGE_HASH_SIZE) == 0) {
+      printk("agent: %s %s was refused: not retried\n", name, hex8(app->hash));
     }
     return;
   }
-  if (same_name && memcmp(stage.hash, app->hash, STAGE_HASH_SIZE) == 0) {
-    if (stage.state == STAGE_REFUSED) printk("agent: %s %s was refused: not retried\n", name, hex8(app->hash));
-    return;  // fetching: continues below; verified: the reboot is pending
+  if (action == GOAL_DROP) {
+    printk("agent: %s: the goal is the installed image again: %s dropped\n", name,
+           stage.state == STAGE_REFUSED ? "refusal" : "fetch");
+    if (stage.state == STAGE_REFUSED) refused_report(name);  // #running again
+    stage.state = 0;
+    store_stage_clear();
+    resync();
+    return;
   }
-  if (stage.state == STAGE_FETCHING && !same_name) return;  // one at a time (resync brings this back)
   if (staging == NULL) {
     printk("agent: goal/apps/%s: installs are off\n", name);
     return;
@@ -243,7 +246,7 @@ static void consider(const char* name, const struct msg_app* app) {
   stage.state = STAGE_FETCHING;
   fetch_offset = 0;
   fetch_offset_known = true;
-  if (app->size > (int64_t)staging->size) {
+  if (action == GOAL_TOO_BIG) {
     printk("agent: %s %s is %lld B, staging %u B\n", name, hex8(app->hash), (long long)app->size,
            (unsigned)staging->size);
     refuse("too big");
