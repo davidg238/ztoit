@@ -15,6 +15,9 @@ if(CONFIG_TOIT)
     ${T}/event_sources/zephyr_keys.cc ${T}/resources/ztoit.cc
     ${T}/event_sources/ble_udp_zephyr.cc ${T}/resources/udp_ble.cc
     ${T}/resources/image.cc)
+  if(CONFIG_TOIT_TLS)
+    list(APPEND toit_core ${T}/event_sources/tls.cc ${T}/resources/tls.cc ${T}/resources/x509.cc)
+  endif()
   # Toit's standard gpio library, when the board's devicetree has a
   # toit,platform node (dts/bindings/misc/toit,platform.yaml, ztoit#62).
   # Without it the gpio primitives stay unlinked: PRIMITIVE_LOOKUP_FAILED.

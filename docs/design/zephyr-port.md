@@ -470,3 +470,32 @@ TCP runs in the modem's firmware, reached through Nordic's modem library; `tcp_z
 
 **The port counts as done** (David, 2026-12-26) when TLS works over LTE (#79): "done on USB power" until the battery checks
 of #74. Power saving, IPv6 over LTE, the agent over LTE, GPS and the sensors are new work, not part of it.
+
+## Addendum 2026-12-26 — Thingy:91, stage 4: TLS over LTE (#79)
+
+Toit's `tls` and `net.x509` libraries run on the port, on any board with sockets: add `zephyr/prj_tls.conf`
+(`CONFIG_TOIT_TLS`). TLS 1.2, client and server, by Mbed TLS 4 on the node, not by the modem: the same code on every
+board, and Toit's own API. #70 (the `crypto` library's RSA and EC keys) is not involved: Mbed TLS checks signatures itself.
+
+- **Session keys.** Mbed TLS 4 does not give a connection's keys back. `tls.cc` derives them again in its key export
+  callback, so Toit still takes the connection over after the handshake, and Mbed TLS's buffers are freed.
+- **Closing.** TLS half-closes before it closes, which LTE and Zephyr's TCP refuse. The error skipped the real close and
+  leaked the socket; `Session.close` now ignores it. A program's own `out.close` still throws (stage 3).
+- **Empty writes.** The modem answers a zero-byte send with EINVAL; `tcp_zephyr.cc` no longer passes one on.
+- **Dates are not checked**, as on Toit's ESP32 build: an expired certificate is accepted. David, 2026-12-26: enough for the
+  port to count as done; the check is #80, next, as it needs a clock set from the network.
+- One handshake at a time (`CONFIG_TOIT_TLS_HANDSHAKES`); the others wait.
+
+**Measured** on the Thingy:91, `tests/board/tls_get.toit` with `tls_memory.c`, one boot, log `i79-tls-thingy91-20261226.log`:
+
+- PASS. 20 of 20 GETs of example.com, half against an EC root and half against an RSA root, then 474 KB from github.com.
+  No root, a wrong root and a wrong name are each refused with the right error.
+- A handshake takes 5.4 to 5.9 s; elliptic curves run in plain C, the CryptoCell is not used.
+- C heap: about 33 KB before, 83 KB at the peak, of 105 KB. The peak did not grow after the fourth connection.
+- The TLS thread had 2288 B of its 5120 B stack left.
+- Seen once and not explained: the first connection after a boot failed with "Socket is already connected". Not in the
+  two boots after it.
+- QEMU, now always with TLS: 390 of 437 (`tests/qemu/results-20261226.txt`), 6 more than `…20261128a`, none lost. Of the
+  outside-network tests that fail there, `tls2-test` and `tls-ubuntu-test` pass without the loopback driver. The two
+  `tls-global-cert` tests stop at a check for an error's text: the port gives the code instead, as the ESP32 build does.
+- The C6 and nRF52840 builds compile with the fork change, not run.

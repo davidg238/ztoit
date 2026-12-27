@@ -99,6 +99,7 @@ def compile_test(toit, name):
 
 def build(images, log):
     cmd = ["west", "build", "-b", "qemu_riscv32", "-d", BUILD, os.path.join(ZTOIT, "zephyr"), "--",
+           "-DEXTRA_CONF_FILE=prj_tls.conf", "-DCONFIG_TOIT_TLS_HANDSHAKES=16",
            f"-DCONTAINERS={RUNNER}", "-DTESTS=" + ";".join(images)]
     t = time.time()
     r = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT)

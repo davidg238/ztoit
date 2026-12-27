@@ -36,13 +36,54 @@ config TOIT_CRYPTO
 	help
 	  Compiles primitive_crypto.cc (Toit's `crypto` module 15). Off on
 	  the boards for flash. RSA and EC keys answer UNIMPLEMENTED on
-	  Mbed TLS 4, and tls and x509 are not built on the port (ztoit#61).
+	  Mbed TLS 4 (ztoit#70). TLS does not use them: see TOIT_TLS.
 
 config TOIT_CRYPTO_EXTRA
 	bool "Blake2s and SipHash (the VM's own code, no Mbed TLS)"
 	depends on TOIT_CRYPTO
 	help
 	  As the ESP32 build's knob of the same name.
+
+config TOIT_TLS
+	bool "Toit's tls and x509 libraries: TLS 1.2 over Mbed TLS"
+	depends on TOIT && NET_SOCKETS
+	select TOIT_CRYPTO
+	select MBEDTLS_SSL_PROTO_TLS1_2
+	select MBEDTLS_SSL_SERVER_NAME_INDICATION
+	select MBEDTLS_SSL_EXTENDED_MASTER_SECRET
+	select MBEDTLS_X509_CRT_PARSE_C
+	select MBEDTLS_PEM_PARSE_C
+	select MBEDTLS_KEY_EXCHANGE_ECDHE_RSA_ENABLED
+	select MBEDTLS_KEY_EXCHANGE_ECDHE_ECDSA_ENABLED
+	select PSA_WANT_ALG_ECDH
+	select PSA_WANT_ALG_TLS12_PRF
+	select PSA_WANT_ALG_TLS12_PSK_TO_MS
+	select PSA_WANT_ALG_HMAC
+	select PSA_WANT_KEY_TYPE_HMAC
+	select PSA_WANT_ALG_SHA_1
+	select PSA_WANT_ALG_RSA_PKCS1V15_SIGN
+	select PSA_WANT_KEY_TYPE_RSA_PUBLIC_KEY
+	select PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_IMPORT
+	select PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_EXPORT
+	select PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT
+	select PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_EXPORT
+	select PSA_WANT_ECC_SECP_R1_384
+	help
+	  Build with zephyr/prj_tls.conf, which has the sizes and the Mbed
+	  TLS user config this needs. Mbed TLS does the handshake and checks
+	  the certificates; the VM then takes the session's keys and Mbed
+	  TLS's memory is freed (ztoit#79). SHA-1 is for reading old root
+	  certificates, not for connections. As on Toit's ESP32 build, the
+	  dates of certificates are not checked.
+
+config TOIT_TLS_HANDSHAKES
+	int "TLS handshakes that may run at the same time"
+	default 1
+	depends on TOIT_TLS
+	help
+	  Each takes tens of KB, so a board does one at a time, as on
+	  Toit's ESP32 build; the others wait. The QEMU tests need more: with
+	  one, a client and a server in the same VM wait for each other.
 
 config ZVFS_EVENTFD_ADD_SIZE_TOIT
 	int "eventfds the VM's socket event source needs"
