@@ -200,11 +200,11 @@ static void work_handler(struct k_work *item)
 	} else {
 		next = from_registration();
 	}
+	/* An up or down that came meanwhile has queued this item again. */
+	atomic_set(&state, next);
 	if (next == LTE_STATE_NO_SIM) {
 		radio_stop(); /* The next up starts over and asks the SIM again. */
 	}
-	/* An up or down that came meanwhile has queued this item again. */
-	atomic_set(&state, next);
 }
 
 void lte_link_up(void)
