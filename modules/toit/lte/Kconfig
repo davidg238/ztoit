@@ -6,6 +6,7 @@ config TOIT_LTE
 	select NET_SOCKETS_OFFLOAD
 	select REQUIRES_FULL_LIBC
 	select LOG
+	select REBOOT
 	help
 	  Compiles Nordic's modem library glue from $NCS_DIR (tools/fetch-ncs.sh)
 	  and links its binary library (ztoit#76). Nordic's own Kconfig is not

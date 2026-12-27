@@ -17,9 +17,9 @@ enum lte_state {
 	LTE_STATE_UP = 2,     /* registered, with an address */
 	LTE_STATE_NO_SIM = 3, /* none, or one the modem cannot use */
 	LTE_STATE_DENIED = 4, /* a network refused; the modem keeps looking */
-	LTE_STATE_FAULT = 5,  /* the modem or its library failed; up starts it again */
+	LTE_STATE_FAULT = 5,  /* the modem or its library did not start; up tries again */
 	/* Too many resets without AT+CFUN=0: the modem joins no network for 30 minutes,
-	 * counted only while it has power. */
+	 * counted only while it has power. Not final: it may still register. */
 	LTE_STATE_RESET_LOOP = 6,
 };
 

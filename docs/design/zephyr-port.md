@@ -386,16 +386,19 @@ they expect, over the board's devicetree. Zephyr 4.5 needed no patch to them, on
 Zephyr fork (`modules/toit/lte/socket_ncs.h`, Apache-2.0).
 
 **Sockets:** the glue registers the modem as Zephyr's offloaded socket provider, so `udp_zephyr.cc` stays as it is.
-Read in the code, not yet run: `ZsockEventSource` polls sockets together with its wake `eventfd`, which offloaded
-sockets often refuse; Nordic's glue implements the ordinary poll calls, so the mix should work. The receive
-primitive also needs the modem to support a non-blocking peek. IPv4 only, with Zephyr's own IP stack left out.
+`ZsockEventSource` polls sockets together with its wake `eventfd`, which offloaded sockets often refuse; Nordic's
+glue implements the ordinary poll calls, so the mix works. The receive primitive also needs the modem's
+non-blocking peek. IPv4 only, with Zephyr's own IP stack left out.
 
 **The link:** `net.open` gets an LTE branch beside Thread's and WiFi's in the fork's `ztoit.cc`.
 
 - The first open starts the modem library, selects LTE-M, sets the APN and turns the radio on. The link is up when
   the modem reports registration, home or roaming. Closing the last user turns the radio off (`AT+CFUN=4`).
   The modem counts resets not preceded by `AT+CFUN=0` and, after about seven, joins no network for 30 minutes;
-  `net.open` says so (`LTE_STATE_RESET_LOOP`). Repeat tests in one boot (`tests/board/lte_echo_soak.toit`), not by reset.
+  `net.open` keeps trying and says so at its timeout (`LTE_STATE_RESET_LOOP`). Repeat tests in one boot
+  (`tests/board/lte_echo_soak.toit`), not by reset.
+- **A crash of the modem's own firmware reboots the node** (David, 2026-12-26): Nordic's library forgets the open sockets
+  when it restarts, so their programs would hang or abort the VM. Cost: every program restarts, and it counts as a reset.
 - AT commands can block, so they run on a work queue; Toit polls the link's state, as it does for Thread and WiFi.
 - The APN is a Kconfig string, set for the SIM in use (Hologram). It is not a secret; a SIM's numbers are never
   printed or committed.
@@ -435,5 +438,7 @@ Steps 1 and 3 carry the risk. If step 1 or the glue will not work on Zephyr 4.5,
 - **Sockets:** the mix of offloaded sockets and the wake `eventfd` works, as does the non-blocking peek.
 - **Unexplained:** the first echo run's 10 losses. The server saw 108 of 111, and the modem registered again twice
   during the run. Not seen since, so not proven to be the radio.
-- **Not tested yet:** two programs with sockets at once; loss of signal during a run. `net.open`'s reset-loop message
-  is kept for the whole boot since the last fix, which is built but not run on the board.
+- **Two programs with sockets at once:** `lte_echo_soak` beside `lte_echo_second`, both PASS.
+- **Link lost under an open socket** (`tests/board/lte_drop.toit`): the poll thread spun on the socket's error and left the
+  program 59 % of its CPU time; now 99 %, and a read throws the network's error.
+- **Modem crash:** shown with a made-up fault, not a real one. **Reset loop:** the message at the timeout is not run.

@@ -12,6 +12,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/printk.h>
+#include <zephyr/sys/reboot.h>
 #include <modem/nrf_modem_lib.h>
 #include <nrf_modem.h>
 #include <nrf_modem_at.h>
@@ -31,7 +32,6 @@ static K_THREAD_STACK_DEFINE(queue_stack, 2048);
 static struct k_work_q queue;
 static atomic_t wanted;
 static atomic_t state;
-static atomic_t faulted;
 static atomic_t registration = ATOMIC_INIT(REG_NONE);
 static atomic_t reject_cause;
 static atomic_t reset_loop; /* The modem says so once a boot: kept until it registers. */
@@ -64,13 +64,12 @@ static void on_notification(const char *line)
 	k_work_submit_to_queue(&queue, &work);
 }
 
-/* In an interrupt. */
+/* In an interrupt. The library forgets its open sockets when it restarts, and their
+ * programs would hang or abort the VM: reboot instead. */
 void nrf_modem_fault_handler(struct nrf_modem_fault_info *fault)
 {
 	printk("lte: modem fault 0x%x at 0x%x\n", fault->reason, fault->program_counter);
-	atomic_set(&faulted, 1);
-	atomic_set(&state, LTE_STATE_FAULT);
-	k_work_submit_to_queue(&queue, &work);
+	sys_reboot(SYS_REBOOT_COLD);
 }
 
 static bool command(const char *text)
@@ -187,36 +186,25 @@ static void work_handler(struct k_work *item)
 	enum lte_state next;
 
 	ARG_UNUSED(item);
-	if (atomic_cas(&faulted, 1, 0)) {
-		if (library_running) {
-			nrf_modem_lib_shutdown();
-		}
-		library_running = false;
-		radio_on = false;
-		/* State stays FAULT until up is called again. */
-		return;
-	}
 	if (!atomic_get(&wanted)) {
 		radio_stop();
 		next = LTE_STATE_DOWN;
+	} else if (atomic_get(&state) == LTE_STATE_NO_SIM) {
+		return; /* Until up is called again. */
 	} else if (!radio_on) {
 		next = radio_start();
 		if (next == LTE_STATE_SEARCHING) {
 			/* It may have registered while the SIM was being asked. */
 			next = from_registration();
 		}
-	} else if (atomic_get(&state) == LTE_STATE_NO_SIM) {
-		return; /* Until down, then up. */
 	} else {
 		next = from_registration();
 	}
-	if (!atomic_get(&faulted)) {
-		atomic_set(&state, next);
+	if (next == LTE_STATE_NO_SIM) {
+		radio_stop(); /* The next up starts over and asks the SIM again. */
 	}
-	/* up or down may have come meanwhile. */
-	if ((atomic_get(&wanted) != 0) != radio_on && next != LTE_STATE_FAULT) {
-		k_work_submit_to_queue(&queue, &work);
-	}
+	/* An up or down that came meanwhile has queued this item again. */
+	atomic_set(&state, next);
 }
 
 void lte_link_up(void)
