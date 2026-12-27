@@ -1,8 +1,9 @@
 // UDP both ways over the board's link without a server of ours (ztoit#76): DNS queries
 // for example.com to a public resolver. A reply counts if it carries the query's id,
-// no error and at least one answer. lte_echo.toit is the full test.
+// no error and at least one answer. Then a lookup whose first server is silent (ztoit#81). lte_echo.toit is the full test.
 import io
 import net
+import net.modules.dns
 import net.udp
 
 RESOLVER ::= "1.1.1.1"
@@ -31,10 +32,18 @@ main:
         print "LTE-DNS lost $i"
       sleep --ms=200
     socket.close
+    silent-first network
   finally:
     network.close
   if answered > 0: print "LTE-DNS mean $(total / answered / 1_000) ms, longest $(longest / 1_000) ms"
   print "LTE-DNS $(answered >= COUNT - MAX-LOST ? "PASS" : "FAIL") $answered of $COUNT"
+
+/** Looks up a name with a first server that never answers: 192.0.2.1 is for documentation only. */
+silent-first network/net.Client -> none:
+  start := Time.monotonic-us
+  address := null
+  error := catch: address = (dns.DnsClient ["192.0.2.1", RESOLVER]).get "example.com" --network=network
+  print "LTE-DNS silent first server $(error ? "FAIL: $error" : "PASS: $address") in $((Time.monotonic-us - start) / 1_000) ms"
 
 /** The round-trip time in microseconds, or null if no good reply came. */
 query socket/udp.Socket id/int -> int?:

@@ -517,6 +517,10 @@ board, and Toit's own API. #70 (the `crypto` library's RSA and EC keys) is not i
 100 ms after registration and agreed with the PC's to the second. An expired certificate is refused as EXPIRED and nothing
 else; the same server is accepted without validation; an unset clock is refused; a new `net.open` sets it again.
 
-`tls_get.toit` in the same firmware: 23 of 24 steps, in both of two runs. The step "wrong name" stopped in the DNS lookup of
-github.com, before TLS (#81), so a wrong name being refused is not shown again since #79. The heap's peak is about 87 KB
-(83 KB before). QEMU, where dates are not checked: each test as in `tests/qemu/results-20261226.txt`.
+`tls_get.toit`: first 23 of 24 steps, twice, stopped by the DNS fault below; PASS with that fixed, log
+`i81-dns-thingy91-20261226.log`. The heap's peak is about 87 KB (83 KB before).
+
+**DNS over LTE (#81):** when a server was slow, Toit's DNS client connected the same UDP socket to the next one. POSIX allows
+that, the modem refuses it, and the lookup failed. The client now opens a new socket for the next server; with only one
+server it keeps the socket, so a late answer still counts. Shown by `tests/qemu/dns-retry-test.toit` (failed before) and on
+the board by `tests/board/lte_dns.toit`: a silent first server costs 1.3 s. QEMU: `tests/qemu/results-20261226b.txt`, none lost.
