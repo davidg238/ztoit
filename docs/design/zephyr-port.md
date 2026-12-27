@@ -422,4 +422,18 @@ Steps 1 and 3 carry the risk. If step 1 or the glue will not work on Zephyr 4.5,
 - The modem firmware version on this board, and whether it fits library 3.2.
 - Whether LTE-M coverage reaches the bench.
 
-**Report at the end:** flash and RAM of both images against stage 1's app, and the time to register.
+**Measured 2026-12-26** (modem firmware 1.3.1, LTE-M roaming, about -95 dBm, USB power, no battery)
+
+| | |
+|---|---|
+| Echo, 32 B | first run 90 of 100, then 15 runs of 100 of 100 (10 of them in one boot); mean 240 ms |
+| Echo, 1200 B; 10 more after closing and reopening | all returned |
+| `net.open` | 88 s the first time with a new SIM, then 3.4 to 30 s |
+| App with the echo test | 323 KB flash, 120 KB static RAM (stage 1's `led` app: 113 KB) |
+| Resets while transmitting | none seen |
+
+- **Sockets:** the mix of offloaded sockets and the wake `eventfd` works, as does the non-blocking peek.
+- **Unexplained:** the first echo run's 10 losses. The server saw 108 of 111, and the modem registered again twice
+  during the run. Not seen since, so not proven to be the radio.
+- **Not tested yet:** two programs with sockets at once; loss of signal during a run. `net.open`'s reset-loop message
+  is kept for the whole boot since the last fix, which is built but not run on the board.

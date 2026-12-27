@@ -34,7 +34,7 @@ static atomic_t state;
 static atomic_t faulted;
 static atomic_t registration = ATOMIC_INIT(REG_NONE);
 static atomic_t reject_cause;
-static atomic_t reset_loop;
+static atomic_t reset_loop; /* The modem says so once a boot: kept until it registers. */
 /* Only the work item touches these. */
 static bool library_running;
 static bool radio_on;
@@ -128,7 +128,6 @@ static bool sim_ready(void)
 static enum lte_state radio_start(void)
 {
 	atomic_set(&registration, REG_NONE);
-	atomic_set(&reset_loop, 0);
 	if (!library_start()) {
 		return LTE_STATE_FAULT;
 	}
@@ -171,6 +170,7 @@ static enum lte_state from_registration(void)
 		}
 		return LTE_STATE_SEARCHING;
 	}
+	atomic_set(&reset_loop, 0);
 	if (atomic_get(&state) == LTE_STATE_UP) {
 		return LTE_STATE_UP; /* A cell change, say. */
 	}

@@ -12,7 +12,7 @@ A port spike: the [Toit](https://toitlang.org) v2.0.0 virtual machine running as
   | ESP32-C6 (RISC-V) | Thread | IPv6 | 160 KB | 427 KB, one region | ~90 KB | 4 MB | yes | yes |
   | nRF52840 (Cortex-M4) | Thread | IPv6 | 80 KB | 256 KB, one region | ~72 KB | 240 KB | yes | no |
   | nRF54L15 (Cortex-M33) | Thread; Bluetooth LE, via a phone relay | IPv6 (BLE: UDP only) | 80 KB | 256 KB, one region | ~85 KB (BLE build) | 588 KB | yes | yes (Thread) |
-  | nRF9160 (Cortex-M33), in the Thingy:91 | none yet | — | 80 KB | 256 KB, one region | ~146 KB (`hello.toit`, no link) | 352 KB | yes | no |
+  | nRF9160 (Cortex-M33), in the Thingy:91 | LTE-M | IPv4 (UDP; TCP untested) | 80 KB | 230 KB, one region | ~113 KB (LTE build) | 352 KB | yes | no |
   | RP2350B (Cortex-M33) | none | — | 160 KB | 520 KB, one region | ~197 KB | 128 KB, in RAM | no | no |
 
   - "Link shown" is what ztoit has run on the board, not everything the chip has: the C6 also has WiFi, which
@@ -111,9 +111,15 @@ agent confs below in place of `prj_ble.conf`.
 
 Thingy:91 (nRF9160, Zephyr 4.5): `west build -b thingy91/nrf9160 -d build-thingy91 ztoit/zephyr`, then
 `west flash -d build-thingy91` with a J-Link on its debug connector. This replaces the factory firmware on the nRF9160.
-Console is the first of the board's two USB serial ports (its nRF52840 keeps the factory bridge firmware). No modem yet,
-and the RNG is Zephyr's non-cryptographic timer generator (#74). The board's `board.c` turns on the PMIC's
+Console is the first of the board's two USB serial ports (its nRF52840 keeps the factory bridge firmware). This build
+has no modem, and its RNG is Zephyr's non-cryptographic timer generator (#74). The board's `board.c` turns on the PMIC's
 3.3 V output and battery charger at boot and prints both results.
+
+Thingy:91 with LTE (#76): run `ztoit/tools/fetch-ncs.sh` once (Nordic's modem library, licensed for Nordic chips only).
+Build the secure image, `west build -b thingy91/nrf9160 -d build-secure ztoit/zephyr/secure`, and flash it. Then the app:
+`west build -b thingy91/nrf9160/ns -d build-lte ztoit/zephyr -- -DEXTRA_CONF_FILE=prj_lte.conf -DSECURE_BUILD=$PWD/build-secure`.
+The APN is `CONFIG_TOIT_LTE_APN` in `prj_lte.conf`. Do not reset the board over and over: after about seven resets
+the modem joins no network for 30 minutes.
 
 Thread: copy `zephyr/prj_thread.local.conf.example` to `prj_thread.local.conf`, fill in your network's
 dataset, and add `-DEXTRA_CONF_FILE="prj_thread.conf;prj_thread.local.conf"` (C6, nRF52840 or nRF54L15). The node joins on
