@@ -33,7 +33,7 @@ A larger example is [push to talk](https://ekorau.com/push-to-talk-toit-tailnet-
 [ktau](https://github.com/davidg238/ktau): speech from an nRF54L15 to an LLM and back.
 
 **Not yet:** installs over the air on the nRF52840 and the Thingy:91 (– above), uninstalling over the air, updating the
-firmware itself over the air, `spi`, battery power on the Thingy:91. Open work and known bugs are in the [issues](https://github.com/davidg238/ztoit/issues).
+firmware itself over the air, `spi`, battery power on the Thingy:91. The full list is in [docs/limitations.md](docs/limitations.md); open work and known bugs are in the [issues](https://github.com/davidg238/ztoit/issues).
 
 ## Try it
 
@@ -49,6 +49,7 @@ firmware itself over the air, `spi`, battery power on the Thingy:91. Open work a
 | Building, flashing, options | [docs/build.md](docs/build.md) |
 | Boards: memory, links, devices, measurements | [docs/boards.md](docs/boards.md) |
 | Tests, and what does not pass | [docs/tests.md](docs/tests.md) |
+| What it does not do | [docs/limitations.md](docs/limitations.md) |
 | Lessons from the bring-up: what failed on real boards, and why | [docs/lessons.md](docs/lessons.md) |
 | Why it is built the way it is | [docs/design/zephyr-port.md](docs/design/zephyr-port.md) |
 | The agent and installs over the air | [docs/design/2026-11-15-nodus-toit-design.md](docs/design/2026-11-15-nodus-toit-design.md) |
