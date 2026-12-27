@@ -390,3 +390,9 @@ second refused goal took the record, so the first was forgotten and came again a
 is deleted leaves it (nothing uninstalls yet). A refusal that depends on the node's state ("no room in the
 registry", a flash error) is still not retried until the goal changes (#39). The ignored results of the
 settings writes are #86, not changed here.
+- **As built 2026-12-27.** `zephyr/src/agent/goal.c`, test `zephyr/src/agent/test/goal_test.c` (in `run.sh`). On the
+  old decision the two cases went on without end (ten more check-ins: 40 staging erases for the too-big pair; 10
+  fetches and 10 reboots for the pair refused at boot); on the new one, none. With the refused record ignored on
+  purpose the test fails again. The C6 Thread + agent build compiles. Not shown: a run on a board. The test drives
+  the real decision, but its erase and write counts come from a restatement of `consider`, `refuse` and
+  `install_staged`.
