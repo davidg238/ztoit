@@ -7,3 +7,4 @@ build-nrf/
 build-nrf-stic/
 build-rp2350-stic/
 build*/
+tests/board/lte_echo_server.toit

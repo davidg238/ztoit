@@ -22,3 +22,7 @@ if(CONFIG_FP_HARDABI)
 else()
   zephyr_library_import(modem ${MODEM}/lib/cellular/nrf9160/soft-float/libmodem.a)
 endif()
+
+zephyr_library_named(ztoit_lte)
+zephyr_library_sources(lte_link.c)
+zephyr_include_directories(${CMAKE_CURRENT_SOURCE_DIR})  # the VM calls lte_link.h

@@ -13,6 +13,12 @@ config TOIT_LTE
 
 if TOIT_LTE
 
+config TOIT_LTE_APN
+	string "Access point name, as the SIM's operator gives it"
+	default ""
+	help
+	  Empty: the modem takes the network's default.
+
 config NRF_MODEM_LIB
 	def_bool y
 
@@ -23,6 +29,10 @@ config NRF_MODEM_LINK_BINARY_CELLULAR
 config NRF_MODEM_SHMEM_CTRL_SIZE
 	hex
 	default 0x4e8
+
+# lte_link.c has the fault handler.
+config NRF_MODEM_LIB_ON_FAULT_APPLICATION_SPECIFIC
+	def_bool y
 
 config NRF_MODEM_LIB_SHMEM_CTRL_SIZE
 	hex

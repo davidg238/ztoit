@@ -378,12 +378,12 @@ drives the CryptoCell's hardware generator. A small Zephyr entropy driver in the
 This replaces the timer generator, which goes from the board's conf in the same commit.
 
 **Nordic's code stays out of this repo.** The modem library and its glue are under Nordic's 5-Clause licence
-(Nordic chips only). `west.yml` gets `sdk-nrf` and `nrfxlib`, pinned to 3.2.4's revisions, in a group that is off by
-default, so other boards do not fetch them. ztoit's module compiles the few glue files it needs by path
+(Nordic chips only). `tools/fetch-ncs.sh` fetches `sdk-nrf` and `nrfxlib` at 3.2.4's revisions into `$NCS_DIR`; as
+`west` projects they would be loaded as Zephyr modules (corrected 2026-12-26). ztoit's module compiles the few glue files it needs by path
 (`nrf_modem_lib.c`, `nrf_modem_os.c`, `nrf9x_sockets.c`, `fault.c`, `sanity.c`); neither repo is loaded as a Zephyr
 module, which would bring in all of Nordic's Kconfig. ztoit supplies the options they read, and the `pm_config.h`
-they expect, generated from the devicetree. What Zephyr 4.5 breaks in them (they target 4.2.99) is fixed by a
-patch in `patches/`.
+they expect, over the board's devicetree. Zephyr 4.5 needed no patch to them, only the socket names of Nordic's
+Zephyr fork (`modules/toit/lte/socket_ncs.h`, Apache-2.0).
 
 **Sockets:** the glue registers the modem as Zephyr's offloaded socket provider, so `udp_zephyr.cc` stays as it is.
 Read in the code, not yet run: `ZsockEventSource` polls sockets together with its wake `eventfd`, which offloaded
@@ -394,7 +394,7 @@ primitive also needs the modem to support a non-blocking peek. IPv4 only, with Z
 
 - The first open starts the modem library, selects LTE-M, sets the APN and turns the radio on. The link is up when
   the modem reports registration, home or roaming. Closing the last user turns the radio off (`AT+CFUN=4`).
-- AT commands can block, so they run on a work queue; the VM thread waits for an event, as for Thread.
+- AT commands can block, so they run on a work queue; Toit polls the link's state, as it does for Thread and WiFi.
 - The APN is a Kconfig string, set for the SIM in use (Hologram). It is not a secret; a SIM's numbers are never
   printed or committed.
 - A first registration can take minutes while the modem scans. The open timeout is one constant, set from what the

@@ -77,7 +77,7 @@ config TOIT_HEAP_NOINIT
 
 config TOIT_LINK_IP
 	bool "net.open takes the IP interface Zephyr brings up itself"
-	depends on TOIT && NET_SOCKETS && !NET_L2_OPENTHREAD && !WIFI
+	depends on TOIT && NET_SOCKETS && !NET_L2_OPENTHREAD && !WIFI && !TOIT_LTE
 	help
 	  Loopback or Ethernet with a static address (NET_CONFIG_SETTINGS),
 	  as in the QEMU test runs (ztoit#61): net.open and close leave the

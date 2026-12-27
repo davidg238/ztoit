@@ -1,0 +1,3 @@
+// Copy to lte_echo_server.toit (git-ignored) with a UDP echo server the cellular network can reach.
+SERVER ::= "192.0.2.1"
+PORT ::= 7777
