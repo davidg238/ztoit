@@ -2,21 +2,67 @@
 
 [README](../README.md) has the overview, [boards.md](boards.md) what runs on which board.
 
-## Setup, and a first build (ESP32-C6)
+## Setup
 
-Needs Zephyr 4.5 with the Zephyr SDK 1.0.1, the [Toit SDK v2.0.0](https://github.com/toitlang/toit/releases/tag/v2.0.0)
-for the host compiler, and one of the boards below. The RP2350B has not been rebuilt since the move from Zephyr 4.2.
+Tested from an empty directory on Linux x86-64, through to `hello` on an ESP32-C6 (#84): about 8 minutes,
+5 GB for the sources and Python packages and 2 GB for the Zephyr SDK with one toolchain. Needs git, curl, cmake,
+ninja, a host C++ compiler and Python 3.12 with `venv`; for the other packages Zephyr wants see its
+[Getting Started Guide](https://docs.zephyrproject.org/latest/develop/getting_started/index.html).
 
+    # 1. west, in a Python environment
+    python3 -m venv venv && . venv/bin/activate && pip install west
+
+    # 2. Zephyr 4.5, the Toit fork and ztoit, at the revisions ztoit's west.yml pins
     west init -m https://github.com/davidg238/ztoit ztoit-ws && cd ztoit-ws && west update
-    west blobs fetch hal_espressif && west packages pip --install
-    # nRF boards: (cd zephyr && git apply ../ztoit/patches/zephyr-nrf-802154-hfclk-ready-deferred.patch)  (#23)
+    west packages pip --install
+    git -C toit submodule update --init --depth 1 third_party/esp-idf
+    git -C toit/third_party/esp-idf submodule update --init --depth 1 components/mbedtls/mbedtls
+
+    # 3. The Zephyr SDK, into ~/zephyr-sdk-<version>, where the build finds it
+    west sdk install -t riscv64-zephyr-elf
+
+    # 4. The stock Toit SDK v2.0.0, then the fork's compiler built into a copy of it
+    mkdir -p ~/.local/state/ztoit/sdk
+    curl -sSL https://github.com/toitlang/toit/releases/download/v2.0.0/toit-linux-x64.tar.gz |
+      tar xz -C ~/.local/state/ztoit/sdk
     export ZEPHYR_BASE=$PWD/zephyr TOIT_SRC=$PWD/toit
-    # Unpack the Toit SDK to ~/.local/state/ztoit/sdk/toit, then build the fork's compiler (it knows the
-    # `zephyr` primitives; needs cmake and ninja) into an SDK with the fork's lib/:
-    export TOIT_HOST=$(ztoit/tools/fork-sdk.sh)
+    TOIT_HOST=$(ztoit/tools/fork-sdk.sh) && export TOIT_HOST
+
+`riscv64-zephyr-elf` builds for QEMU and the ESP32-C6. Add `arm-zephyr-eabi` for the Nordic boards and the
+RP2350B, `xtensa-espressif_esp32_zephyr-elf` for the WROOM-32. An SDK somewhere else is named by
+`ZEPHYR_SDK_INSTALL_DIR`. In a new shell, repeat the `activate` of step 1 and the two `export` lines of step 4,
+with `TOIT_HOST=~/.local/state/ztoit/sdk-fork/toit/bin/toit`.
+
+Step 4 is there because ztoit adds primitives (the `ztoit` module) that the stock compiler does not know. A
+program must be compiled by the compiler built from the same fork commit as the firmware:
+`$TOIT_HOST version` prints it.
+
+## A first run, without a board (QEMU)
+
+    west build -b qemu_riscv32 -d build-qemu ztoit/zephyr -- -DCONTAINERS="$PWD/ztoit/zephyr/toit/hello.toit"
+    west build -d build-qemu -t run
+
+It prints the lines below and then one `tick` line every five seconds; `Ctrl-a x` leaves QEMU.
+
+    *** Booting Zephyr OS build v4.5.0 ***
+    ztoit: program 49152 B at 0, installed in the registry in 0 ms
+    ztoit: program 24576 B at 49152, installed in the registry in 0 ms
+    hello
+    tasks started=8
+
+The first program is Toit's system program, the second is `hello.toit`. The build prints many
+`"ARRAY_SIZE" redefined` warnings: Toit and Zephyr both define it.
+
+## A first build for a board (ESP32-C6)
+
+    west blobs fetch hal_espressif
     west build -b esp32c6_devkitc/esp32c6/hpcore -d build ztoit/zephyr -- -DCONTAINERS="$PWD/ztoit/zephyr/toit/hello.toit"
     west flash -d build
+    west espressif monitor
 
+The console is the board's UART port at 115200 baud, and shows the same lines as under QEMU. With several
+boards attached, name the port to both: `west flash -d build --esp-device /dev/ttyUSB0`,
+`west espressif monitor -p /dev/ttyUSB0`.
 Put your own program in `CONTAINERS`; several are separated by `;`.
 
 ## Boards
@@ -26,6 +72,9 @@ Put your own program in `CONTAINERS`; several are separated by `;`.
 `-b esp32_devkitc/esp32/procpu`, otherwise as the C6. See WiFi below.
 
 ### nRF52840 dongle
+
+With Thread, first patch Zephyr, or the node stops about 1.5 s after boot (#23):
+`(cd zephyr && git apply ../ztoit/patches/zephyr-nrf-802154-hfclk-ready-deferred.patch)`.
 
 `west build -b nrf52840dongle/nrf52840 -d build-nrf ztoit/zephyr`, press the dongle's RESET
 button, then `ztoit/tools/nrf-flash.sh build-nrf` (needs `nrfutil` with `nrf5sdk-tools`). Console is USB CDC ACM;

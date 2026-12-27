@@ -72,9 +72,9 @@ cleanly. Upstream's custom-data lookup fails with a FATAL in that case.
 
 ## Tests
 
-The Toit test suite does not run on the port. What runs: `tools/test-host.sh` (BLE codecs) and
-`zephyr/src/agent/test/run.sh` (agent). The Toit host suite does run on the fork (`ninja -C build/host
-check_slow`, under two minutes): it covers the VM, compiler and libraries the fork shares with upstream, and
+2026-11-26: the Toit test suite did not run on the port. Since 2026-12-26 it does, under QEMU: the count and
+what does not pass are in [`docs/tests.md`](../tests.md) (#61). The Toit host suite also runs on the fork
+(`ninja -C build/host check_slow`): it covers the VM, compiler and libraries the fork shares with upstream, and
 none of the Zephyr layer.
 
 ## Picks from upstream
@@ -112,3 +112,90 @@ Consequences of merging:
 Bench, C6 on Thread with the agent, merged fork: boot, both images installed, Thread attach, echo, pull and
 push, then a fetch, verify, reboot and install of an app from porta, which ran. The host suite on the merge
 commit fails the same 3 tests.
+
+## Addendum 2026-12-27: upstream's port is on `master` (#84)
+
+Upstream's Zephyr port landed on 2026-12-08 (toitlang/toit #3323–#3328, nRF5340). Compared here at upstream
+`da28ef29` (2026-12-27) against the fork's `zephyr-port` at `87c241be`. The table under "Side by side" still
+holds except where this addendum says otherwise.
+
+**Sizes.** Upstream is 140 commits past v2.0.0; the fork is 90, of which 32 are picks. The fork's own commits
+touch 26 shared files (`git log v2.0.0..zephyr-port --invert-grep --grep='cherry picked from'`); everything
+else they add is Zephyr-only. A trial merge of upstream `master` into `zephyr-port`
+(`git merge-tree --write-tree`) gives 30 conflicts: 14 in content, 16 files that both sides added.
+
+**Decision: no rebase, no merge.** The 16 files are two designs of the same seam, so a merge is a choice per
+file followed by a re-test of every board. The fork stays as decided above. The condition in the fourth
+decision ("until that port is on upstream `master`") is now met: the remaining collisions are the file names
+and `TOIT_ZEPHYR`, and they cost nothing while nothing is merged. Open for David: pick the 108 upstream
+commits the fork lacks, as on 2026-11-26, or leave them.
+
+### What changed upstream since 2026-11-26
+
+| Seam | Upstream at `da28ef29` |
+|---|---|
+| C library | picolibc (`toolchains/zephyr/prj.conf`), no longer newlib |
+| Zephyr | Toitware's fork of v4.4.1, fetched by `tools/zephyr/setup.sh` |
+| Foreign threads | `Thread::current_or_null` and `Thread::set_current` (#3450, 2026-12-24): the C API may be called from a thread the VM did not create |
+| Storage | a storage service over the registry (`system/extensions/zephyr/storage.toit`) |
+| Fatal errors | `k_sys_fatal_error_handler` reboots (`CONFIG_TOIT_REBOOT_ON_FATAL_ERROR`); a VM error exit reboots after 1 s |
+| Sleep | `power-off` with a wake pin, `sleep-and-restart`, reset reasons (`lib/zephyr/zephyr.toit`) |
+| Deployment | firmware envelope, the app images as a replaceable extension at the end of flash |
+| Not landed | BLE (#3329–#3331 are a separate stack); no sockets, no radio link, no install over the air |
+
+### What each port has that the other lacks
+
+| Only in ztoit | Only upstream |
+|---|---|
+| TCP and UDP over Zephyr sockets; Thread, WiFi, LTE, UDP over BLE | `spi`, `adc`, `pwm` |
+| TLS on Zephyr's Mbed TLS 4, certificate dates over LTE | watchdog (ztoit: #63), reset reasons, power-off and timed sleep |
+| nRF52840, nRF54L15, nRF9160, ESP32-C6, ESP32, RP2350B, QEMU | storage service; the journaled NVMC write (ztoit: #60) |
+| Signed installs over the air (the agent) | firmware envelopes; reboot on a fatal error |
+| Toit's test suite under QEMU (`docs/tests.md`) | a clean failure, and a way in, for a thread the VM did not spawn (ztoit: #59) |
+| Devices from devicetree: sensors, keys, microphone, LC3 | run-time pin routing on Nordic parts; UART on the async API |
+
+Shared since 2026-11-27: `gpio_zephyr.cc`, `pins_zephyr.*`, `event_sources/zephyr.*` and `zephyr_error`, taken
+from upstream's port. Two of those files are identical today; `gpio_zephyr.cc` differs where the fork
+remembers a pin's flags (Espressif's driver has no `gpio_pin_get_config`).
+
+### Lessons ztoit paid for, against upstream's port
+
+Each is recorded where the last column says. "Would meet it" is read from upstream's source, not run.
+
+| Lesson | Where it bit | Upstream's port today | Record |
+|---|---|---|---|
+| The current `Thread` cannot live in `k_thread_custom_data`: Espressif's WiFi adapter owns that one slot. `__thread` was one shared global on the ESP32 under Zephyr 4.2 | WROOM-32 with WiFi | uses the slot (`current_thread` in `os_zephyr.cc`, with a comment that foreign threads must not use it): would meet it on the first Espressif WiFi build | "Side by side" above |
+| Toit's pages need their own arena with a page map: a general heap puts a header before each block, so page-aligned blocks are never adjacent (a 48 KB arena gave 5 pages of 12) | WROOM-32 | `memalign` from the libc heap, GC range all of SRAM: works with 512 KB, wasteful below that | zephyr-port.md, `allocate_pages` |
+| A primitive allocates its result before it consumes input: an allocation failure reruns the primitive after a GC, and a datagram already read is gone | C6 and dongle soaks, UDP echoes lost | no sockets yet; the rule applies to any read primitive | #18 |
+| A level-triggered `zsock_poll` reports an errored fd for ever: disarm on error, close only on the poll thread | Thingy:91, 59 % CPU after a link loss | no sockets yet | #76 |
+| Poll, fd and eventfd limits are sized before the network starts; Zephyr's defaults are 3 and 4 | two networked containers, `ENOMEM` | no sockets yet | #47 |
+| Link up is only a start: wait for the role and the address (Thread), or the lease (WiFi), before `net.open` returns | C6, first exchange after boot failed | no links yet | #32, #21 |
+| OpenThread shares Mbed TLS's heap with the VM: at 512 B the first attach after the VM starts derives garbage keys, silently unless `CONFIG_ASSERT` | C6 from erased settings | own Mbed TLS copy; open question when Thread arrives | 2026-11-15-thread-first-attach.md, #20 |
+| OpenThread: init, set the link mode, then run; `openthread_run` does not always bring the interface up | C6, sockets `ENETDOWN` | no Thread | #4, #10 |
+| A memory-mapped registry behind a flash cache reads stale after a write: flush or invalidate the mapping | WROOM-32 and C6, 32 of 32 pages | nRF5340 only (asserted); would meet it on Espressif | zephyr-port.md 2026-11-17, #33 |
+| The program image must be `const` in flash: as RAM `.data` it starved the heap that thread stacks come from | nRF52840 dongle stalled | met: images are assembled into a flash section | zephyr-port.md |
+| Blocking bus work on the VM thread stops every Toit task | C6, dead I2C bus, 56 s | met: a worker thread per bus (ztoit: #71) | #71 |
+| A USB CDC console drops output until the host opens it, and a fatal prints nothing | nRF52840 dongle | UART console; would meet it on a USB-only board | `wait_for_console`, `fatal_dump.c` |
+| `crypto.random` fell back to `std::random_device` and repeated | first crypto use | met: `EntropyMixer` over the entropy device | `primitive_crypto_random.cc` |
+| TLS date checks need the clock set before the link is reported up, and `set-real-time-clock` must reach it | Thingy:91 | has a settable software clock; no time source yet | #80 |
+| Radio and Bluetooth work queues overflow Zephyr's default stacks | dongle, XIAO | not reached | #47, #51 |
+| Zephyr sizes the TCP send window from the TX buffer pool: a 1000 B write sent 117 B | Thread | no sockets yet | #4 |
+| nRF52840 802.15.4 panics when the HF crystal is already running (USB): needs a patched Zephyr | dongle, 6 of 6 boots | not this SoC | #23, #26 |
+| ESP32: `fflush` binds to ROM newlib and faults on a picolibc `FILE` | WROOM-32, every print | not this SoC; would meet it | `esp32_fflush.c` |
+
+### Where ztoit is the weaker of the two
+
+Found by reading both; none is fixed here.
+
+- **A thread Toit did not spawn** (#59): `Thread::current` computes `CONTAINER_OF` on a `k_thread` that is not
+  inside a `ThreadData` and reads whatever is there. Upstream fails cleanly and, since #3450, lets such a thread in.
+- **NVMC writes** (#60): sound only because no storage service is installed ("Reviewed 2026-11-26"). Upstream's
+  journal removes the condition.
+- **No watchdog and no reboot on a fatal error** (#63): `fatal_dump.c` reports at the next boot but is off by
+  default (`-DFATAL_DUMP=ON`).
+- **`OS::getenv`, `setenv` and `unsetenv` are `UNIMPLEMENTED()`** in the fork's `os_zephyr.cc`, which aborts;
+  upstream answers null and false.
+- **`SystemImage.stop-all` and `delete` are `unreachable`** in `boot.toit`; upstream throws a message.
+- **Spawned threads are created without `K_FP_REGS`** (`Thread::spawn`); upstream passes it. Read, not run: the
+  two ztoit boards with `CONFIG_FPU` are Cortex-M, where the kernel marks a thread at its first FP instruction,
+  so the flag would matter first on an FPU part of another architecture.
