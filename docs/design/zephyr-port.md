@@ -445,3 +445,28 @@ Steps 1 and 3 carry the risk. If step 1 or the glue will not work on Zephyr 4.5,
   then after about 50 s both sockets failed with the network's error; the program reopened in 18 s and went on. Foil and a
   tin did not block the signal, so loss of coverage itself is not shown; retest with the battery (#74), without the USB cable.
 - **Modem crash:** shown with a made-up fault, not a real one. **Reset loop:** the message at the timeout is not run.
+
+## Addendum 2026-12-26 — Thingy:91, stage 3: TCP over LTE (#78)
+
+TCP runs in the modem's firmware, reached through Nordic's modem library; `tcp_zephyr.cc` works over it with one change (fork 72f5a323).
+
+**Limits of the modem library** (3.2.4: no call for them in `nrf_socket.h`), accepted by David 2026-12-26:
+
+| Toit | Over LTE | |
+|---|---|---|
+| `no-delay` | ignored, reads back false | HTTP, MQTT and TLS all set it, so it must not throw |
+| `peer-address` | throws "not supported" | the fork could remember it from `tcp-connect`; added when something needs it |
+| `local-address` | throws "not supported" | the modem gives its IP, but no call was found for the port |
+| `out.close` (half-close) | throws "not supported" | `close` ends both directions; `pkg-http`'s `close-write` can reach this |
+
+**Measured** (same modem, network and power as stage 2)
+
+- `tests/board/lte_tcp.toit` beside `lte_tcp_second.toit`: both PASS. 100 and 50 echoes of 32 B, mean about 245 ms;
+  1000 to 16000 B back unchanged; the server closing gives end of stream, the server resetting throws.
+- Two small writes in a row took 486, 876 and 1283 ms to come back, against 245 ms for one: join small writes into one.
+- Link lost under an open connection (`tests/board/lte_tcp_drop.toit`): PASS. The program keeps 99 % of its CPU time, the
+  read throws the network's error, and a new `net.open` took 3.4 s.
+- QEMU: every test as in `tests/qemu/results-20261128a.txt`. The C6 and nRF52840 builds compile with the fork change, not run.
+
+**The port counts as done** (David, 2026-12-26) when TLS works over LTE (#79): "done on USB power" until the battery checks
+of #74. Power saving, IPv6 over LTE, the agent over LTE, GPS and the sensors are new work, not part of it.
