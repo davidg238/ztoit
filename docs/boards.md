@@ -44,18 +44,21 @@ the chip has: the C6's WiFi has not been built.
 
 - **At least as fast as stock Toit** on a simple benchmark ([STIC](https://github.com/davidg238/performance_stic), same ESP32-C6, v2.0.0 both sides):
   interpreter-bound rows match, allocation-heavy rows are 1.2–2.2× faster (cause not yet measured, #2).
-  STIC on all three CPUs: `spike/step4/`.
+  STIC on all three CPUs: [`spike/step4/`](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike/step4).
 
 ## How it got here
 
+The `spike/` records of the first steps were removed from the tree on 2026-12-27; the links go to the last commit
+that has them.
+
 | Step | Result | Record |
 |---|---|---|
-| 0 | Stock Toit v2.0.0 baseline on the same board | [`spike/baseline/`](../spike/baseline/) |
-| 1 | VM core boots under Zephyr; STIC benchmark at least as fast as stock on every row | [`spike/step1/`](../spike/step1/) |
-| 2 | Programs installed in a flash registry and run in place (XIP); UDP over IPv6 on Thread | [`spike/step2/`](../spike/step2/) |
+| 0 | Stock Toit v2.0.0 baseline on the same board | [`spike/baseline/`](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike/baseline) |
+| 1 | VM core boots under Zephyr; STIC benchmark at least as fast as stock on every row | [`spike/step1/`](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike/step1) |
+| 2 | Programs installed in a flash registry and run in place (XIP); UDP over IPv6 on Thread | [`spike/step2/`](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike/step2) |
 | 3 | `net.open` provider; TCP over IPv6 on Thread | [`zephyr/toit/tcp_echo.toit`](../zephyr/toit/tcp_echo.toit) |
 | 4 | Second SoC: nRF52840 dongle runs Toit from its flash registry, UDP + TCP over Thread (soak) | [#6](https://github.com/davidg238/ztoit/issues/6) |
-| 5 | Third SoC: RP2350B (RAM registry); STIC on all three CPUs | [`spike/step4/`](../spike/step4/) |
+| 5 | Third SoC: RP2350B (RAM registry); STIC on all three CPUs | [`spike/step4/`](https://github.com/davidg238/ztoit/tree/fc109b452483a349dd97aed03780a2360b9edb31/spike/step4) |
 | 6 | Zephyr devices from Toit: BMP180, BOOT key, output pin, RGB LED on the C6 | [`zephyr/toit/io.toit`](../zephyr/toit/io.toit), [#7](https://github.com/davidg238/ztoit/issues/7) |
 | 7 | Fourth SoC: ESP32 WROOM-32 over WiFi (IPv4), credentials from the settings store | [#25](https://github.com/davidg238/ztoit/issues/25), [#30](https://github.com/davidg238/ztoit/issues/30) |
 | 8 | Signed containers installed over the air, WiFi and Thread; run-once and replace | [#31](https://github.com/davidg238/ztoit/issues/31) |

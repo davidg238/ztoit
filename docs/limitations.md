@@ -15,7 +15,7 @@ day it was filed, so read the issue before relying on a line here. What works is
 - Containers with assets: the install drops the image's metadata bits (#16).
 - RSA and EC primitives: they answer UNIMPLEMENTED under Mbed TLS 4 (#70).
 - Battery power on the Thingy:91: its power-management chip is left out of the build (#74, #75).
-- A camera (#37).
+- A camera (#37): the trial app is no longer in the tree, see the issue.
 - The compiler is a fork of Toit v2.0.0's; stock Toit tools do not produce images this VM takes.
 
 ## Networking

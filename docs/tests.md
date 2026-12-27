@@ -6,6 +6,7 @@ the VM and the libraries on Zephyr, not a board's radio, memory limits or driver
 **2026-12-26: 387 of Toit's 434 tests pass**, 24 fail, 3 time out, 20 are skipped. ztoit's own 4 tests in
 [`tests/qemu/`](../tests/qemu/) pass too, so the results file counts 391 of 438:
 [`results-20261226b.txt`](../tests/qemu/results-20261226b.txt), with each failure's trace.
+Earlier runs' result files were removed on 2026-12-27 and are in the git history.
 
 ## What does not pass, and why
 

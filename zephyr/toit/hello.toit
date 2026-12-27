@@ -1,5 +1,5 @@
 // ztoit#1: the Step 0 baseline program, run as the Zephyr boot program.
-// Stock Toit v2.0.0 on ESP32-C6 printed the numbers in spike/baseline/README.md
+// Stock Toit v2.0.0 on ESP32-C6 printed the numbers in the step 0 record (docs/boards.md, "How it got here")
 // (100 tasks there; 8 here, see ztoit#3).
 import system
 
