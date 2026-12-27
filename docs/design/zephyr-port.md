@@ -511,7 +511,7 @@ board, and Toit's own API. #70 (the `crypto` library's RSA and EC keys) is not i
   Not set means before `CLOCK_SET_AFTER` in `tls.cc`. `--skip-certificate-validation` still connects.
 - **`set-real-time-clock` works on Zephyr now.** It did nothing and gave no error; it was compiled for FreeRTOS only.
 - **Limits:** the time from LTE is not authenticated (accepted by David). Resuming a saved session checks no certificate,
-  so no date either. A link that stays up does not set the clock again. Revocation is not checked.
+  so no date either. A network that sends no time is not tested. A link that stays up does not set the clock again. Revocation is not checked.
 
 **Measured** on the Thingy:91, `tests/board/tls_dates.toit`, one boot, log `i80-dates-thingy91-20261226.log`: PASS. The time came
 100 ms after registration and agreed with the PC's to the second. An expired certificate is refused as EXPIRED and nothing
