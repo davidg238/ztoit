@@ -135,3 +135,12 @@ config TOIT_AGENT_STACK_SIZE
 	  The ed25519 check is the deepest path: about 4.1 KB on the ESP32
 	  (gcc -fstack-usage, 2026-11-17: ed25519_verify 2352 + add 1200 +
 	  M 304 + the agent's frames), where a check-in needed 3072.
+
+config ENTROPY_ZTOIT_SECURE
+	bool "Entropy from ztoit's secure image (zephyr/secure)"
+	default y
+	depends on ENTROPY_GENERATOR && DT_HAS_ZTOIT_SECURE_RNG_ENABLED
+	select ENTROPY_HAS_DRIVER
+	help
+	  Calls secure_random in the secure image. The build needs
+	  -DSECURE_BUILD=<that image's build directory>.

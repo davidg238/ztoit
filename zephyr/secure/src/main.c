@@ -6,19 +6,12 @@
  * and jumps to it. It isolates nothing worth protecting.
  */
 #include <arm_cmse.h>
-#include <zephyr/devicetree.h>
 #include <zephyr/kernel.h>
 #include <cmsis_core.h>
 #include <hal/nrf_spu.h>
 #include "fault.h"
-
-#define FLASH_REGION CONFIG_NRF_SPU_FLASH_REGION_SIZE
-#define RAM_REGION   CONFIG_NRF_SPU_RAM_REGION_SIZE
-#define FLASH_BYTES  DT_REG_SIZE(DT_NODELABEL(flash0))
-#define RAM_START    DT_REG_ADDR(DT_NODELABEL(sram0))
-#define RAM_BYTES    KB(256)
-#define APP_START    DT_REG_SIZE(DT_NODELABEL(secure_partition))
-#define SECURE_RAM   DT_REG_SIZE(DT_NODELABEL(sram0))
+#include "layout.h"
+#include "random.h"
 
 BUILD_ASSERT(APP_START % FLASH_REGION == 0 && SECURE_RAM % RAM_REGION == 0,
 	     "the split must fall on SPU region boundaries");
@@ -39,6 +32,16 @@ static void give_memory(void)
 
 		nrf_spu_ramregion_set(NRF_SPU_S, i, secure, PERM_ALL, false);
 	}
+}
+
+/* The entry point of secure_random: the linker puts it at the end of our flash region. */
+static void give_secure_calls(void)
+{
+	extern char __nsc_size[];
+	uint32_t size = (uint32_t)__nsc_size;
+
+	nrf_spu_flashnsc_set(NRF_SPU_S, 0, (nrf_spu_nsc_size_t)(LOG2(size) - 4),
+			     APP_START / FLASH_REGION - 1, false);
 }
 
 static void give_peripherals(void)
@@ -97,7 +100,12 @@ int main(void)
 			__WFE();
 		}
 	}
+	/* On an error the app still boots; secure_random then fails. */
+	if (random_init() != 0) {
+		secure_console_write("\r\nsecure: no random generator\r\n");
+	}
 	give_memory();
+	give_secure_calls();
 	give_peripherals();
 	give_core();
 	secure_fault_install();

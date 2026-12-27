@@ -52,3 +52,16 @@ if(CONFIG_TOIT)
   set_source_files_properties(${T}/utils.cc PROPERTIES COMPILE_DEFINITIONS
     "TOIT_MODEL=\"zephyr-${CONFIG_BOARD}\";VM_GIT_INFO=\"${toit_git}\";VM_GIT_VERSION=\"${toit_git}\"")
 endif()
+
+# The random generator behind the secure image's one call (#76).
+if(CONFIG_ENTROPY_ZTOIT_SECURE)
+  get_filename_component(secure_build "${SECURE_BUILD}" ABSOLUTE BASE_DIR ${APPLICATION_SOURCE_DIR}/..)
+  if(NOT SECURE_BUILD OR NOT EXISTS ${secure_build}/libentryveneers.a)
+    message(FATAL_ERROR "This board runs over zephyr/secure: build that first, then pass "
+                        "-DSECURE_BUILD=<its build directory> (no libentryveneers.a in '${SECURE_BUILD}')")
+  endif()
+  zephyr_library_named(ztoit_secure_entropy)
+  zephyr_library_sources(drivers/entropy_secure.c)
+  zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../zephyr/secure/include)
+  zephyr_link_libraries(${secure_build}/libentryveneers.a)
+endif()

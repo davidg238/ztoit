@@ -1,0 +1,7 @@
+description: |
+  The random generator offered by ztoit's secure image (zephyr/secure) to the
+  non-secure app above it (ztoit#76).
+
+compatible: "ztoit,secure-rng"
+
+include: base.yaml
