@@ -6,4 +6,9 @@ if BOARD_THINGY91
 config HW_STACK_PROTECTION
 	default ARCH_HAS_STACK_PROTECTION
 
+# The ns target runs over zephyr/secure (ztoit#76). Zephyr turns TF-M on for every
+# non-secure nRF; with no TFM_BOARD the option has no prompt, so a conf line can't undo it.
+config BUILD_WITH_TFM
+	default n
+
 endif # BOARD_THINGY91

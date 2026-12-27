@@ -1,0 +1,11 @@
+identifier: thingy91/nrf9160/ns
+name: Thingy:91 nRF9160 non-secure
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 230
+flash: 608
+supported:
+  - gpio
+vendor: nordic

@@ -1,0 +1,21 @@
+/* Toit's flash registry takes the flash between the app and the storage partition. */
+&flash0 {
+	partitions {
+		toit_partition: partition@a0000 {
+			compatible = "zephyr,mapped-partition";
+			label = "toit";
+			reg = <0x000a0000 0x00058000>;
+		};
+	};
+};
+
+/ {
+	/* Toit's gpio library (#62): pin numbers are P0's. Reserved: SPI and the
+	 * accelerometers (3-9), the nRF52840's reset (10), the PMIC's I2C (11, 12),
+	 * both UARTs (18-25), the light sensor's interrupt (27); 17's use is not known. */
+	toit-platform {
+		compatible = "toit,platform";
+		gpio-ports = <&gpio0>;
+		reserved-pins = <3 4 5 6 7 8 9 10 11 12 17 18 19 20 21 22 23 24 25 27>;
+	};
+};

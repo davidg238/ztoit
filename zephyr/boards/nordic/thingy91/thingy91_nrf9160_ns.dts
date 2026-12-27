@@ -1,0 +1,65 @@
+/* Copyright (c) 2018-2020 Nordic Semiconductor ASA
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The non-secure side of the Thingy:91, started by the image in zephyr/secure (ztoit#76).
+ * That image's SPU setup (src/main.c) must match the memory given here.
+ */
+
+/dts-v1/;
+#include <arm/nordic/nrf9160_ns_sica.dtsi>
+#include "thingy91_nrf9160_common.dtsi"
+
+/ {
+	model = "Nordic Thingy:91 nRF9160 non-secure";
+	compatible = "nordic,thingy91-nrf9160-ns";
+
+	chosen {
+		zephyr,sram = &app_sram;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &app_partition;
+	};
+};
+
+/* No TF-M here, so no PSA random generator. */
+/ {
+	chosen {
+		/delete-property/ zephyr,entropy;
+	};
+};
+/delete-node/ &psa_rng;
+
+/* 0x20000000: 8 KB secure image; 0x20002000: 18 KB shared with the modem. */
+&sram0 {
+	app_sram: sram@6800 {
+		compatible = "mmio-sram";
+		reg = <0x6800 DT_SIZE_K(230)>;
+	};
+};
+
+&flash0 {
+	partitions {
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		/* The secure image: one SPU flash region. */
+		secure_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "secure";
+			reg = <0x00000000 0x00008000>;
+			read-only;
+		};
+
+		app_partition: partition@8000 {
+			compatible = "zephyr,mapped-partition";
+			label = "app";
+			reg = <0x00008000 0x00098000>;
+		};
+
+		storage_partition: partition@f8000 {
+			compatible = "zephyr,mapped-partition";
+			label = "storage";
+			reg = <0x000f8000 0x00008000>;
+		};
+	};
+};

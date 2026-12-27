@@ -1,0 +1,23 @@
+/* One SPU region of each: 32 KB of flash, 8 KB of RAM. The rest is the app's
+ * (thingy91_nrf9160_ns.dts). */
+/delete-node/ &slot0_partition;
+
+&flash0 {
+	partitions {
+		secure_partition: partition@0 {
+			compatible = "zephyr,mapped-partition";
+			label = "secure";
+			reg = <0x00000000 0x00008000>;
+		};
+	};
+};
+
+&sram0 {
+	reg = <0x20000000 DT_SIZE_K(8)>;
+};
+
+/ {
+	chosen {
+		zephyr,code-partition = &secure_partition;
+	};
+};

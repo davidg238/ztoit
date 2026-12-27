@@ -4,3 +4,5 @@ board:
   vendor: nordic
   socs:
   - name: nrf9160
+    variants:
+    - name: ns
