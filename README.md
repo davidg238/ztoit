@@ -51,6 +51,7 @@ firmware itself over the air, `spi`, battery power on the Thingy:91. The full li
 | Tests, and what does not pass | [docs/tests.md](docs/tests.md) |
 | What it does not do | [docs/limitations.md](docs/limitations.md) |
 | Lessons from the bring-up: what failed on real boards, and why | [docs/lessons.md](docs/lessons.md) |
+| How it compares with upstream Toit's own Zephyr port | [docs/design/2026-11-26-toit-upstream-divergence.md](docs/design/2026-11-26-toit-upstream-divergence.md) |
 | Why it is built the way it is | [docs/design/zephyr-port.md](docs/design/zephyr-port.md) |
 | The agent and installs over the air | [docs/design/2026-11-15-nodus-toit-design.md](docs/design/2026-11-15-nodus-toit-design.md) |
 | Example programs | [zephyr/toit/](zephyr/toit/), [tests/board/](tests/board/) |
