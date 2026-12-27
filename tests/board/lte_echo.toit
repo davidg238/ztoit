@@ -14,15 +14,21 @@ REPLY-TIMEOUT-MS ::= 5_000
 SMALL ::= 32
 LARGE ::= 1_200
 
+late_ := 0  // Replies that came after their REPLY-TIMEOUT-MS: counted as lost, but the network kept them.
+
 main:
   run "LTE-ECHO"
 
-run label/string --count/int=COUNT -> none:
+/** Whether the test passed. */
+run label/string --count/int=COUNT -> bool:
   id := random 0x1_0000_0000
   first := round label id 0 --count=count --large
+  sleep --ms=3_000  // Reopened at once, the link never goes down.
   second := round label id 1_000 --count=AFTER-REOPEN
   pass := first >= count - MAX-LOST and second >= AFTER-REOPEN - 1
-  print "$label $(pass ? "PASS" : "FAIL") $first of $count, after reopening $second of $AFTER-REOPEN"
+  print "$label $(pass ? "PASS" : "FAIL") $first of $count, after reopening $second of $AFTER-REOPEN, $late_ came late"
+  late_ = 0
+  return pass
 
 /** Opens the link, echoes $count datagrams numbered from $base, and closes it. */
 round label/string id/int base/int --count/int --large/bool=false -> int:
@@ -62,5 +68,7 @@ echo socket/udp.Socket id/int number/int size/int -> int?:
     with-timeout --ms=REPLY-TIMEOUT-MS:
       socket.write payload
       while true:
-        if socket.read == payload: return Time.monotonic-us - start
+        reply := socket.read
+        if reply == payload: return Time.monotonic-us - start
+        if reply and reply.size >= 8 and (io.BIG-ENDIAN.uint32 reply 0) == id: late_++
   return null

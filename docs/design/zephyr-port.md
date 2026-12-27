@@ -394,6 +394,8 @@ primitive also needs the modem to support a non-blocking peek. IPv4 only, with Z
 
 - The first open starts the modem library, selects LTE-M, sets the APN and turns the radio on. The link is up when
   the modem reports registration, home or roaming. Closing the last user turns the radio off (`AT+CFUN=4`).
+  The modem counts resets not preceded by `AT+CFUN=0` and, after about seven, joins no network for 30 minutes;
+  `net.open` says so (`LTE_STATE_RESET_LOOP`). Repeat tests in one boot (`tests/board/lte_echo_soak.toit`), not by reset.
 - AT commands can block, so they run on a work queue; Toit polls the link's state, as it does for Thread and WiFi.
 - The APN is a Kconfig string, set for the SIM in use (Hologram). It is not a secret; a SIM's numbers are never
   printed or committed.

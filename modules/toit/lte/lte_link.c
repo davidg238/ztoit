@@ -34,6 +34,7 @@ static atomic_t state;
 static atomic_t faulted;
 static atomic_t registration = ATOMIC_INIT(REG_NONE);
 static atomic_t reject_cause;
+static atomic_t reset_loop;
 /* Only the work item touches these. */
 static bool library_running;
 static bool radio_on;
@@ -41,11 +42,16 @@ static bool radio_on;
 static void work_handler(struct k_work *work);
 static K_WORK_DEFINE(work, work_handler);
 
-/* In an interrupt: +CEREG: <stat>[,<tac>,<ci>,<AcT>[,<cause_type>,<reject_cause>...]] */
+/* In an interrupt: %MDMEV: RESET LOOP, or +CEREG: <stat>[,<tac>,<ci>,<AcT>[,<cause_type>,<reject_cause>...]] */
 static void on_notification(const char *line)
 {
 	const char *field = line;
 
+	if (strncmp(line, "%MDMEV: RESET LOOP", 18) == 0) {
+		atomic_set(&reset_loop, 1);
+		k_work_submit_to_queue(&queue, &work);
+		return;
+	}
 	if (strncmp(line, "+CEREG: ", 8) != 0) {
 		return;
 	}
@@ -122,12 +128,14 @@ static bool sim_ready(void)
 static enum lte_state radio_start(void)
 {
 	atomic_set(&registration, REG_NONE);
+	atomic_set(&reset_loop, 0);
 	if (!library_start()) {
 		return LTE_STATE_FAULT;
 	}
 	/* LTE-M only; the APN goes with the default connection. */
 	if (!command("AT+CFUN=4") || !command("AT%XSYSTEMMODE=1,0,0,0") ||
 	    !command("AT+CMEE=1") || !command("AT+CEREG=5") ||
+	    !command("AT%MDMEV=1") ||
 	    (sizeof(CONFIG_TOIT_LTE_APN) > 1 &&
 	     !command("AT+CGDCONT=0,\"IP\",\"" CONFIG_TOIT_LTE_APN "\"")) ||
 	    !command("AT+CFUN=1")) {
@@ -158,6 +166,9 @@ static enum lte_state from_registration(void)
 		return LTE_STATE_DENIED;
 	}
 	if (reg != REG_HOME && reg != REG_ROAMING) {
+		if (atomic_get(&reset_loop)) {
+			return LTE_STATE_RESET_LOOP;
+		}
 		return LTE_STATE_SEARCHING;
 	}
 	if (atomic_get(&state) == LTE_STATE_UP) {
