@@ -68,13 +68,17 @@ config TOIT_TLS
 	select PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_IMPORT
 	select PSA_WANT_KEY_TYPE_ECC_KEY_PAIR_EXPORT
 	select PSA_WANT_ECC_SECP_R1_384
+	imply MBEDTLS_HAVE_TIME_DATE if TOIT_LTE
 	help
 	  Build with zephyr/prj_tls.conf, which has the sizes and the Mbed
 	  TLS user config this needs. Mbed TLS does the handshake and checks
 	  the certificates; the VM then takes the session's keys and Mbed
 	  TLS's memory is freed (ztoit#79). SHA-1 is for reading old root
-	  certificates, not for connections. As on Toit's ESP32 build, the
-	  dates of certificates are not checked.
+	  certificates, not for connections.
+	  With MBEDTLS_HAVE_TIME_DATE the dates of certificates are checked,
+	  and a connection is refused while the clock is not set (ztoit#80).
+	  Only for boards that get the time, as over LTE. Without it an
+	  expired certificate is accepted, as on Toit's ESP32 build.
 
 config TOIT_TLS_HANDSHAKES
 	int "TLS handshakes that may run at the same time"

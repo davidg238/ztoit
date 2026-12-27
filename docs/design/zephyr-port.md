@@ -482,8 +482,8 @@ board, and Toit's own API. #70 (the `crypto` library's RSA and EC keys) is not i
 - **Closing.** TLS half-closes before it closes, which LTE and Zephyr's TCP refuse. The error skipped the real close and
   leaked the socket; `Session.close` now ignores it. A program's own `out.close` still throws (stage 3).
 - **Empty writes.** The modem answers a zero-byte send with EINVAL; `tcp_zephyr.cc` no longer passes one on.
-- **Dates are not checked**, as on Toit's ESP32 build: an expired certificate is accepted. David, 2026-12-26: enough for the
-  port to count as done; the check is #80, next, as it needs a clock set from the network.
+- **Dates were not checked** in this stage, as on Toit's ESP32 build. David, 2026-12-26: enough for the port to count as
+  done. The check came with #80, next addendum.
 - One handshake at a time (`CONFIG_TOIT_TLS_HANDSHAKES`); the others wait.
 
 **Measured** on the Thingy:91, `tests/board/tls_get.toit` with `tls_memory.c`, one boot, log `i79-tls-thingy91-20261226.log`:
@@ -493,9 +493,30 @@ board, and Toit's own API. #70 (the `crypto` library's RSA and EC keys) is not i
 - A handshake takes 5.4 to 5.9 s; elliptic curves run in plain C, the CryptoCell is not used.
 - C heap: about 33 KB before, 83 KB at the peak, of 105 KB. The peak did not grow after the fourth connection.
 - The TLS thread had 2288 B of its 5120 B stack left.
-- Seen once and not explained: the first connection after a boot failed with "Socket is already connected". Not in the
-  two boots after it.
+- Seen once: the first connection after a boot failed with "Socket is already connected". Explained since (#81): a slow DNS
+  answer makes Toit connect its UDP socket a second time, which the modem refuses.
 - QEMU, now always with TLS: 390 of 437 (`tests/qemu/results-20261226.txt`), 6 more than `…20261128a`, none lost. Of the
   outside-network tests that fail there, `tls2-test` and `tls-ubuntu-test` pass without the loopback driver. The two
   `tls-global-cert` tests stop at a check for an error's text: the port gives the code instead, as the ESP32 build does.
 - The C6 and nRF52840 builds compile with the fork change, not run.
+
+## Addendum 2026-12-26 — certificate dates, with the clock set over LTE (#80)
+
+- **The clock** is set from the modem (`AT+CCLK?`) when the link comes up, before `net.open` returns: `clock_set` in
+  `lte_link.c`. The modem gives UTC, and keeps the time while the radio is off. A network that sends no time costs
+  `CLOCK_WAIT_MS` at each open, and the link comes up without a clock.
+- **TLS checks dates** with `CONFIG_MBEDTLS_HAVE_TIME_DATE`: on by default over LTE, off elsewhere until a board has a time
+  source (NTP).
+- **While the clock is not set, TLS refuses** with "clock not set" (David, 2026-12-26), wherever it would check a certificate.
+  Not set means before `CLOCK_SET_AFTER` in `tls.cc`. `--skip-certificate-validation` still connects.
+- **`set-real-time-clock` works on Zephyr now.** It did nothing and gave no error; it was compiled for FreeRTOS only.
+- **Limits:** the time from LTE is not authenticated (accepted by David). Resuming a saved session checks no certificate,
+  so no date either. A link that stays up does not set the clock again. Revocation is not checked.
+
+**Measured** on the Thingy:91, `tests/board/tls_dates.toit`, one boot, log `i80-dates-thingy91-20261226.log`: PASS. The time came
+100 ms after registration and agreed with the PC's to the second. An expired certificate is refused as EXPIRED and nothing
+else; the same server is accepted without validation; an unset clock is refused; a new `net.open` sets it again.
+
+`tls_get.toit` in the same firmware: 23 of 24 steps, in both of two runs. The step "wrong name" stopped in the DNS lookup of
+github.com, before TLS (#81), so a wrong name being refused is not shown again since #79. The heap's peak is about 87 KB
+(83 KB before). QEMU, where dates are not checked: each test as in `tests/qemu/results-20261226.txt`.

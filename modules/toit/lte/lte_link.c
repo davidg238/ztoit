@@ -11,8 +11,10 @@
 #include <zephyr/init.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/atomic.h>
+#include <zephyr/sys/clock.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/reboot.h>
+#include <zephyr/sys/timeutil.h>
 #include <modem/nrf_modem_lib.h>
 #include <nrf_modem.h>
 #include <nrf_modem_at.h>
@@ -20,6 +22,11 @@
 /* The SIM answers some time after the radio is turned on. */
 #define SIM_WAIT_MS 5000
 #define SIM_POLL_MS 250
+
+/* The network sends the time about when the modem registers (ztoit#80). Some networks never do:
+ * the link then comes up without it. */
+#define CLOCK_WAIT_MS 5000
+#define CLOCK_POLL_MS 100
 
 /* +CEREG's <stat>. */
 #define REG_NONE      -1
@@ -151,6 +158,41 @@ static void radio_stop(void)
 	radio_on = false;
 }
 
+/* Sets the system's clock from the modem's, which keeps running while the radio is off. The
+ * modem gives UTC in whole seconds: a clock that agrees to a second is left alone. */
+static void clock_set(void)
+{
+	struct tm tm = {0};
+	struct timespec now;
+	int waited = 0;
+
+	while (nrf_modem_at_scanf("AT+CCLK?", "+CCLK: \"%d/%d/%d,%d:%d:%d", &tm.tm_year, &tm.tm_mon,
+				  &tm.tm_mday, &tm.tm_hour, &tm.tm_min, &tm.tm_sec) != 6) {
+		if (waited >= CLOCK_WAIT_MS || !atomic_get(&wanted)) {
+			printk("lte: no time from the network, the clock is not set\n");
+			return;
+		}
+		k_msleep(CLOCK_POLL_MS);
+		waited += CLOCK_POLL_MS;
+	}
+	tm.tm_year += 100; /* From 2000 to struct tm's 1900. */
+	tm.tm_mon -= 1;
+
+	int64_t seconds = timeutil_timegm64(&tm);
+
+	sys_clock_gettime(SYS_CLOCK_REALTIME, &now);
+	if (llabs(seconds - (int64_t)now.tv_sec) <= 1) {
+		return;
+	}
+	now.tv_sec = seconds;
+	now.tv_nsec = 0;
+	if (sys_clock_settime(SYS_CLOCK_REALTIME, &now) != 0) {
+		printk("lte: the clock refused the network's time\n");
+		return;
+	}
+	printk("lte: clock set to %lld after %d ms\n", (long long)seconds, waited);
+}
+
 static enum lte_state from_registration(void)
 {
 	char address[48];
@@ -178,6 +220,7 @@ static enum lte_state from_registration(void)
 		return LTE_STATE_SEARCHING;
 	}
 	printk("lte: registered%s, address %s\n", reg == REG_ROAMING ? " (roaming)" : "", address);
+	clock_set();
 	return LTE_STATE_UP;
 }
 

@@ -14,7 +14,7 @@ extern "C" {
 enum lte_state {
 	LTE_STATE_DOWN = 0,
 	LTE_STATE_SEARCHING = 1,
-	LTE_STATE_UP = 2,     /* registered, with an address */
+	LTE_STATE_UP = 2,     /* registered, with an address; the clock is set if the network gave the time */
 	LTE_STATE_NO_SIM = 3, /* none, or one the modem cannot use */
 	LTE_STATE_DENIED = 4, /* a network refused; the modem keeps looking */
 	LTE_STATE_FAULT = 5,  /* the modem or its library did not start; up tries again */

@@ -1,5 +1,5 @@
 // HTTPS over the board's link, the server's certificate checked (ztoit#79). Every step
-// in one boot. Certificate dates are not checked: the VM is built without them.
+// in one boot. Certificate dates have their own test, tls_dates.toit.
 // With -DTLS_MEMORY=ON, tests/board/tls_memory.c prints what the handshakes cost beside it.
 import net
 import net.x509 as net
