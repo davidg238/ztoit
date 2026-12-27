@@ -130,6 +130,11 @@ decision ("until that port is on upstream `master`") is now met: the remaining c
 and `TOIT_ZEPHYR`, and they cost nothing while nothing is merged. Open for David: pick the 108 upstream
 commits the fork lacks, as on 2026-11-26, or leave them.
 
+**Picks measured, later that day** (upstream `887c5993`, a trial worktree, discarded). Most of the commits the fork
+lacks pick cleanly onto `zephyr-port`. Those that conflict are upstream's port and its groundwork, commits that
+touch only that port's files, and four in shared code. Not measured: whether the result builds or passes a test.
+The figures and the commit numbers are on #77. Picks are made when a fix the work needs lands upstream.
+
 ### What changed upstream since 2026-11-26
 
 | Seam | Upstream at `da28ef29` |
