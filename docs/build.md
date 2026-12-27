@@ -97,5 +97,4 @@ changing the fork.
 
 ## Tests
 
-`tools/test-qemu.py` runs Toit's own test suite and ztoit's under QEMU (#61), `tools/test-host.sh` the agent's host
-tests. Programs for one board are in `tests/board/`; each says at its top what it needs.
+See [tests.md](tests.md).

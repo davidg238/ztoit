@@ -26,6 +26,8 @@ Memory, measurements and per-board detail: [docs/boards.md](docs/boards.md).
 - **Zephyr's devices from Toit** by devicetree label (`import ztoit`): sensors, LEDs, keys, microphone. Toit's standard
   `gpio`, `i2c` and `uart` libraries work on some boards.
 - **Speed**: at least as fast as stock Toit on a [simple benchmark](https://github.com/davidg238/performance_stic), same ESP32-C6.
+- **Toit's own test suite**, under QEMU: 387 of 434 tests pass (2026-12-26). What the others are about:
+  [docs/tests.md](docs/tests.md).
 
 A larger example is [push to talk](https://ekorau.com/push-to-talk-toit-tailnet-llm-and-back/), with
 [ktau](https://github.com/davidg238/ktau): speech from an nRF54L15 to an LLM and back.
@@ -44,8 +46,9 @@ firmware itself over the air, `spi`, battery power on the Thingy:91. Open work a
 
 | For | Look in |
 |---|---|
-| Building, flashing, options, tests | [docs/build.md](docs/build.md) |
+| Building, flashing, options | [docs/build.md](docs/build.md) |
 | Boards: memory, links, devices, measurements | [docs/boards.md](docs/boards.md) |
+| Tests, and what does not pass | [docs/tests.md](docs/tests.md) |
 | Why it is built the way it is | [docs/design/zephyr-port.md](docs/design/zephyr-port.md) |
 | The agent and installs over the air | [docs/design/2026-11-15-nodus-toit-design.md](docs/design/2026-11-15-nodus-toit-design.md) |
 | Example programs | [zephyr/toit/](zephyr/toit/), [tests/board/](tests/board/) |
