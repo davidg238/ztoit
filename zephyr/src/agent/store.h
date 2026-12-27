@@ -1,14 +1,17 @@
 // The agent's install state on Zephyr (nodus-toit design, addendum 2026-11-17):
-// the staging partition behind stage.h's seam, and two kinds of settings record.
+// the staging partition behind stage.h's seam, and three kinds of settings record.
 //
-//   agent/stage       the image in staging: fetching, verified, or refused.
-//   agent/app/<name>  an image main() installed in the registry, by name.
+//   agent/stage           the image in staging: fetching or verified.
+//   agent/app/<name>      an image main() installed in the registry, by name.
+//   agent/refused/<name>  the hash of the image refused under that name, until
+//                         its goal changes (addendum 2026-12-27, #85).
 //
 // And the console's (addendum 2026-11-27): its ring, FCB on log_partition
 // behind console.h's seam, and the record agent/console, the last line porta acked.
 //
-// Two kinds, not one record per name moving through states, so a refused or
-// half-fetched new image never overwrites what is installed under that name.
+// Not one record per name moving through states, so a refused or half-fetched
+// new image never overwrites what is installed under that name, and a refusal
+// outlives the fetches of other names.
 // Shared by agent.c and main.cc; main() writes the registry only before the
 // VM and the agent thread start.
 #pragma once
@@ -24,10 +27,10 @@ extern "C" {
 #endif
 
 // An app's name is the last segment of goal/apps/<name>. Longer names are
-// refused: "agent/app/<name>" must fit a settings name (SETTINGS_MAX_NAME_LEN).
+// refused: "agent/refused/<name>" must fit a settings name (SETTINGS_MAX_NAME_LEN).
 #define STORE_NAME_MAX 32
 
-enum store_stage_state { STAGE_FETCHING = 1, STAGE_VERIFIED, STAGE_REFUSED };
+enum store_stage_state { STAGE_FETCHING = 1, STAGE_VERIFIED };
 
 struct store_stage {
   char name[STORE_NAME_MAX + 1];
@@ -60,6 +63,8 @@ bool store_init(void);
 // The staging partition, or NULL on a board without one.
 const struct stage_io* store_staging(void);
 
+// False, and out->state 0, when nothing is staged: no record, or one in a state
+// that is not store_stage_state's (before #85 a refusal was kept here, as 3).
 bool store_stage_load(struct store_stage* out);
 int store_stage_save(const struct store_stage* stage);
 int store_stage_clear(void);
@@ -69,6 +74,11 @@ int store_app_save(const char* name, const struct store_app* app);
 // Marks agent/app/<name> unreported, so the agent pushes obs/apps/<name> again
 // (a refused new image under that name: #38). No record: nothing to say.
 void store_app_unreport(const char* name);
+
+// agent/refused/<name>: false when nothing is refused under that name.
+bool store_refused_load(const char* name, uint8_t hash[STAGE_HASH_SIZE]);
+int store_refused_save(const char* name, const uint8_t hash[STAGE_HASH_SIZE]);
+int store_refused_clear(const char* name);
 
 // The console's ring, or NULL on a board without log_partition (or if FCB
 // cannot be set up on it, said on the console).

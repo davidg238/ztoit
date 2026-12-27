@@ -14,16 +14,17 @@ extern "C" {
 
 enum goal_action {
   GOAL_NOTHING = 0,  // done, under way, refused before, or another fetch holds staging
-  GOAL_DROP,         // the goal is the installed image again: drop what is held under its name
+  GOAL_DROP,         // the goal is the installed image again: drop its name's fetch or refusal
   GOAL_FETCH,        // start a fetch, in place of whatever is staged
   GOAL_TOO_BIG,      // refuse: it does not fit staging
 };
 
 // The goal is name, hash and size (-1: not said). stage: state 0 when nothing
-// is staged. installed: the name's agent/app record, or NULL.
+// is staged. installed: the name's agent/app record, or NULL. refused: the
+// hash in the name's agent/refused record, or NULL.
 enum goal_action goal_decide(const char* name, const uint8_t hash[STAGE_HASH_SIZE], int64_t size,
                              const struct store_stage* stage, const struct store_app* installed,
-                             size_t staging_size);
+                             const uint8_t* refused, size_t staging_size);
 
 #ifdef __cplusplus
 }

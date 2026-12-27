@@ -10,6 +10,7 @@
 
 #define STAGE_KEY "agent/stage"
 #define APP_DIR "agent/app"
+#define REFUSED_DIR "agent/refused"
 #define CONSOLE_KEY "agent/console"
 
 bool store_init(void) {
@@ -158,7 +159,12 @@ static bool load(const char* name, void* out, size_t size) {
 }
 
 bool store_stage_load(struct store_stage* out) {
-  return load(STAGE_KEY, out, sizeof(*out)) && out->name[STORE_NAME_MAX] == 0;
+  if (load(STAGE_KEY, out, sizeof(*out)) && out->name[STORE_NAME_MAX] == 0 &&
+      (out->state == STAGE_FETCHING || out->state == STAGE_VERIFIED)) {
+    return true;
+  }
+  out->state = 0;
+  return false;
 }
 
 int store_stage_save(const struct store_stage* stage) {
@@ -202,7 +208,29 @@ void store_app_unreport(const char* name) {
   store_app_save(name, &app);
 }
 
-// The records are walked by name, one load pass per record: the callback only
+static void refused_key(char* key, size_t cap, const char* name) {
+  snprintf(key, cap, REFUSED_DIR "/%s", name);
+}
+
+bool store_refused_load(const char* name, uint8_t hash[STAGE_HASH_SIZE]) {
+  char key[sizeof(REFUSED_DIR) + 1 + STORE_NAME_MAX];
+  refused_key(key, sizeof(key), name);
+  return load(key, hash, STAGE_HASH_SIZE);
+}
+
+int store_refused_save(const char* name, const uint8_t hash[STAGE_HASH_SIZE]) {
+  char key[sizeof(REFUSED_DIR) + 1 + STORE_NAME_MAX];
+  refused_key(key, sizeof(key), name);
+  return settings_save_one(key, hash, STAGE_HASH_SIZE);
+}
+
+int store_refused_clear(const char* name) {
+  char key[sizeof(REFUSED_DIR) + 1 + STORE_NAME_MAX];
+  refused_key(key, sizeof(key), name);
+  return settings_delete(key);
+}
+
+// The app records are walked by name, one load pass per record: the callback only
 // reads, so fn may save or delete. Apps are few.
 struct next {
   const char* after;

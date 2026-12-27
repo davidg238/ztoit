@@ -194,49 +194,67 @@ static void resync(void) {
 
 static void refused_report(const char* name);
 
-static void refuse(const char* why) {
-  printk("agent: %s %s refused: %s\n", stage.name, hex8(stage.hash), why);
-  staging->erase(staging->ctx);
-  stage.state = STAGE_REFUSED;
-  store_stage_save(&stage);
-  refused_report(stage.name);
+// The refusal is kept under its name until the name's goal changes (#85). The
+// stage is cleared last: a power cut before it resumes the fetch and refuses again.
+static void refuse(const char* name, const uint8_t* hash, const char* why) {
+  printk("agent: %s %s refused: %s\n", name, hex8(hash), why);
+  store_refused_save(name, hash);
+  refused_report(name);
+  stage.state = 0;
+  store_stage_clear();
   resync();
 }
 
 // A goal/apps/<name> row: goal.c decides, this acts on it.
 static void consider(const char* name, const struct msg_app* app) {
   struct store_app installed;
+  uint8_t refused_hash[STAGE_HASH_SIZE];
   bool have = store_app_load(name, &installed);
+  bool refused = store_refused_load(name, refused_hash);
   enum goal_action action = goal_decide(name, app->hash, app->size, &stage, have ? &installed : NULL,
-                                        staging == NULL ? 0 : staging->size);
+                                        refused ? refused_hash : NULL, staging == NULL ? 0 : staging->size);
   if (action == GOAL_NOTHING) {
-    if (stage.state == STAGE_REFUSED && strcmp(stage.name, name) == 0 &&
-        memcmp(stage.hash, app->hash, STAGE_HASH_SIZE) == 0) {
+    if (refused && memcmp(refused_hash, app->hash, STAGE_HASH_SIZE) == 0) {
       printk("agent: %s %s was refused: not retried\n", name, hex8(app->hash));
     }
     return;
   }
   if (action == GOAL_DROP) {
-    printk("agent: %s: the goal is the installed image again: %s dropped\n", name,
-           stage.state == STAGE_REFUSED ? "refusal" : "fetch");
-    if (stage.state == STAGE_REFUSED) refused_report(name);  // #running again
-    stage.state = 0;
-    store_stage_clear();
-    resync();
+    if (refused) {
+      printk("agent: %s: the goal is the installed image again: refusal dropped\n", name);
+      refused_report(name);  // #running again
+      store_refused_clear(name);
+    }
+    if (stage.state == STAGE_FETCHING && strcmp(stage.name, name) == 0) {
+      printk("agent: %s: the goal is the installed image again: fetch dropped\n", name);
+      stage.state = 0;
+      store_stage_clear();
+      resync();
+    }
     return;
   }
   if (staging == NULL) {
     printk("agent: goal/apps/%s: installs are off\n", name);
     return;
   }
-  // Erased before the record names the new image: a power cut in between
-  // leaves the old record over erased staging, which resumes from 0.
+  if (action == GOAL_TOO_BIG) {
+    printk("agent: %s %s is %lld B, staging %u B\n", name, hex8(app->hash), (long long)app->size,
+           (unsigned)staging->size);
+    refuse(name, app->hash, "too big");
+    return;
+  }
+  // Staging is erased here only, and before the record names the new image: a
+  // power cut in between leaves the old record over erased staging, which
+  // resumes from 0.
   if (staging->erase(staging->ctx) != 0) {
     printk("agent: staging erase failed\n");
     return;
   }
   // A refusal this replaces is no longer said: obs/apps of its name goes again.
-  if (stage.state == STAGE_REFUSED) refused_report(stage.name);
+  if (refused) {
+    refused_report(name);
+    store_refused_clear(name);
+  }
   memset(&stage, 0, sizeof(stage));
   strcpy(stage.name, name);
   memcpy(stage.hash, app->hash, STAGE_HASH_SIZE);
@@ -246,12 +264,6 @@ static void consider(const char* name, const struct msg_app* app) {
   stage.state = STAGE_FETCHING;
   fetch_offset = 0;
   fetch_offset_known = true;
-  if (action == GOAL_TOO_BIG) {
-    printk("agent: %s %s is %lld B, staging %u B\n", name, hex8(app->hash), (long long)app->size,
-           (unsigned)staging->size);
-    refuse("too big");
-    return;
-  }
   store_stage_save(&stage);
   printk("agent: install %s %s, %lld B%s: fetching\n", name, hex8(app->hash), (long long)app->size,
          app->keep ? "" : ", run once");
@@ -348,7 +360,7 @@ static bool get_block(const char* path, uint32_t num) {
 static void verify(void) {
   printk("agent: %s %s fetched, %u B: verifying\n", stage.name, hex8(stage.hash), (unsigned)fetch_offset);
   if (stage.size >= 0 && stage.size != (int64_t)fetch_offset) {
-    refuse("not the BlobRef's size");
+    refuse(stage.name, stage.hash, "not the BlobRef's size");
     return;
   }
   stage.size = fetch_offset;
@@ -359,9 +371,9 @@ static void verify(void) {
       reboot_pending = true;
       printk("agent: %s %s verified: reboot to install after this check-in\n", stage.name, hex8(stage.hash));
       return;
-    case STAGE_BAD_HASH: refuse("SHA-256 is not the goal's hash"); return;
-    case STAGE_BAD_SIG: refuse("bad signature"); return;
-    case STAGE_IO: refuse("staging read failed"); return;
+    case STAGE_BAD_HASH: refuse(stage.name, stage.hash, "SHA-256 is not the goal's hash"); return;
+    case STAGE_BAD_SIG: refuse(stage.name, stage.hash, "bad signature"); return;
+    case STAGE_IO: refuse(stage.name, stage.hash, "staging read failed"); return;
   }
 }
 
@@ -387,7 +399,7 @@ static void fetch(void) {
     if (down != 0 && k_uptime_get() - down > TIMEOUT_MS) break;
     if (!get_block(path, fetch_offset / STAGE_BLOCK)) break;
     if (fetch_offset + block.len > staging->size) {
-      refuse("bigger than staging");
+      refuse(stage.name, stage.hash, "bigger than staging");
       return;
     }
     if (block.len && staging->write(staging->ctx, fetch_offset, block_data, block.len) != 0) {
@@ -425,9 +437,10 @@ static void find_unreported(const char* name, struct store_app* app, void* ctx) 
 
 // obs/apps/<name> keeps the installed image (custos reads it as running), so a
 // refused new image under that name is said by the lifecycle alone: #refused
-// while the stage holds the refusal (#38). A refused first install has no record.
+// while the name has a refused record (#38). A refused first install has no app record.
 static const char* obs_lifecycle(const char* name, const struct store_app* app) {
-  if (stage.state == STAGE_REFUSED && strcmp(stage.name, name) == 0) return "refused";
+  uint8_t hash[STAGE_HASH_SIZE];
+  if (store_refused_load(name, hash)) return "refused";
   return app->state == APP_ERASED ? "erased" : "running";
 }
 

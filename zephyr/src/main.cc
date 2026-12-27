@@ -199,9 +199,9 @@ static word find_free(word from, word size) {
 // Refused here, the agent does not fetch the same hash again.
 static void refuse_staged(struct store_stage* stage, const char* why) {
   printf("ztoit: staged %s not installed: %s\n", stage->name, why);
-  stage->state = STAGE_REFUSED;
-  store_stage_save(stage);
+  store_refused_save(stage->name, stage->hash);
   store_app_unreport(stage->name);  // the agent pushes obs/apps/<name> #refused
+  store_stage_clear();              // last: a power cut before it refuses again at the next boot
 }
 
 // A verified staged image goes into the first free run after the firmware
