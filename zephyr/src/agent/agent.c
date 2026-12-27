@@ -175,7 +175,9 @@ static struct store_stage stage;        // stage.state 0: nothing staged
 static size_t fetch_offset;
 static bool fetch_offset_known;         // false after a boot: recovered by stage_progress
 static bool reboot_pending;
-// When the link was asked to go down (ztoit_link_going_down), 0 if it was not.
+// When the link was asked to go down (ztoit_link_going_down), 0 if it was not:
+// k_uptime_get_32() with bit 0 set, as an atomic holds 32 bits on these boards
+// (#88). Read by unsigned subtraction, which is right across the 49-day wrap.
 static atomic_val_t going_down_at;
 
 static const char* hex8(const uint8_t* hash) {
@@ -396,7 +398,7 @@ static void fetch(void) {
   int64_t start = k_uptime_get();
   while (true) {
     atomic_val_t down = atomic_get(&going_down_at);
-    if (down != 0 && k_uptime_get() - down > TIMEOUT_MS) break;
+    if (down != 0 && k_uptime_get_32() - (uint32_t)down > TIMEOUT_MS) break;
     if (!get_block(path, fetch_offset / STAGE_BLOCK)) break;
     if (fetch_offset + block.len > staging->size) {
       refuse(stage.name, stage.hash, "bigger than staging");
@@ -645,7 +647,7 @@ static void on_addr(struct net_mgmt_event_callback* cb, uint64_t event, struct n
 // console's pushes (push_console).
 #define CHECK_IN_EXCHANGES (3 + OBS_CELLS + CONSOLE_PUSHES)
 void ztoit_link_going_down(void) {
-  atomic_set(&going_down_at, (atomic_val_t)k_uptime_get());
+  atomic_set(&going_down_at, (atomic_val_t)(k_uptime_get_32() | 1));
   if (atomic_get(&owed) && k_sem_take(&settled_sem, K_MSEC(CHECK_IN_EXCHANGES * TIMEOUT_MS + 1000)) != 0) {
     printk("agent: link going down mid check-in\n");
   }
