@@ -441,4 +441,7 @@ Steps 1 and 3 carry the risk. If step 1 or the glue will not work on Zephyr 4.5,
 - **Two programs with sockets at once:** `lte_echo_soak` beside `lte_echo_second`, both PASS.
 - **Link lost under an open socket** (`tests/board/lte_drop.toit`): the poll thread spun on the socket's error and left the
   program 59 % of its CPU time; now 99 %, and a read throws the network's error.
+- **Network lost during a run** (`tests/board/lte_cover.toit`, the modem made to search again with `AT+COPS=0`): 8 echoes lost,
+  then after about 50 s both sockets failed with the network's error; the program reopened in 18 s and went on. Foil and a
+  tin did not block the signal, so loss of coverage itself is not shown; retest with the battery (#74), without the USB cable.
 - **Modem crash:** shown with a made-up fault, not a real one. **Reset loop:** the message at the timeout is not run.
