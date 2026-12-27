@@ -16,7 +16,7 @@ manifest:
                          picolibc, segger]
     - name: toit
       remote: davidg238
-      revision: 68830b4263c9e6a687cd547cf97af802c77b9c57  # zephyr-port
+      revision: 87c241be0b8abeee02befe744a2094de42168e25  # zephyr-port
       path: toit
   self:
     path: ztoit
