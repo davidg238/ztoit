@@ -161,6 +161,8 @@ remembers a pin's flags (Espressif's driver has no `gpio_pin_get_config`).
 ### Lessons ztoit paid for, against upstream's port
 
 Each is recorded where the last column says. "Would meet it" is read from upstream's source, not run.
+The lessons themselves, with symptom, cause and fix and without the comparison, are in
+[`docs/lessons.md`](../lessons.md).
 
 | Lesson | Where it bit | Upstream's port today | Record |
 |---|---|---|---|

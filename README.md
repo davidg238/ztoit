@@ -49,6 +49,7 @@ firmware itself over the air, `spi`, battery power on the Thingy:91. Open work a
 | Building, flashing, options | [docs/build.md](docs/build.md) |
 | Boards: memory, links, devices, measurements | [docs/boards.md](docs/boards.md) |
 | Tests, and what does not pass | [docs/tests.md](docs/tests.md) |
+| Lessons from the bring-up: what failed on real boards, and why | [docs/lessons.md](docs/lessons.md) |
 | Why it is built the way it is | [docs/design/zephyr-port.md](docs/design/zephyr-port.md) |
 | The agent and installs over the air | [docs/design/2026-11-15-nodus-toit-design.md](docs/design/2026-11-15-nodus-toit-design.md) |
 | Example programs | [zephyr/toit/](zephyr/toit/), [tests/board/](tests/board/) |
