@@ -1,3 +1,5 @@
+rsource "lte/Kconfig"
+
 config TOIT
 	bool "Toit VM core"
 	depends on CPP

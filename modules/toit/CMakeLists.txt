@@ -65,3 +65,7 @@ if(CONFIG_ENTROPY_ZTOIT_SECURE)
   zephyr_library_include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../../zephyr/secure/include)
   zephyr_link_libraries(${secure_build}/libentryveneers.a)
 endif()
+
+if(CONFIG_TOIT_LTE)
+  add_subdirectory(lte)
+endif()

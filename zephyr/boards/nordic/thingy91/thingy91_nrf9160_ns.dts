@@ -34,6 +34,11 @@
 
 /* 0x20000000: 8 KB secure image; 0x20002000: 18 KB shared with the modem. */
 &sram0 {
+	/* In the lower 128 KB, all the modem can reach. */
+	modem_ram: sram@2000 {
+		reg = <0x2000 DT_SIZE_K(18)>;
+	};
+
 	app_sram: sram@6800 {
 		compatible = "mmio-sram";
 		reg = <0x6800 DT_SIZE_K(230)>;

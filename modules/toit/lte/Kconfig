@@ -1,0 +1,62 @@
+config TOIT_LTE
+	bool "LTE through Nordic's modem library (nRF9160)"
+	default y
+	depends on TOIT && SOC_NRF9160 && TRUSTED_EXECUTION_NONSECURE && NET_SOCKETS
+	select NRFX_IPC
+	select NET_SOCKETS_OFFLOAD
+	select REQUIRES_FULL_LIBC
+	select LOG
+	help
+	  Compiles Nordic's modem library glue from $NCS_DIR (tools/fetch-ncs.sh)
+	  and links its binary library (ztoit#76). Nordic's own Kconfig is not
+	  loaded: the options its files read are below, under its names.
+
+if TOIT_LTE
+
+config NRF_MODEM_LIB
+	def_bool y
+
+config NRF_MODEM_LINK_BINARY_CELLULAR
+	def_bool y
+
+# Fixed by the library (NRF_MODEM_CELLULAR_SHMEM_CTRL_SIZE); shmem.c checks it.
+config NRF_MODEM_SHMEM_CTRL_SIZE
+	hex
+	default 0x4e8
+
+config NRF_MODEM_LIB_SHMEM_CTRL_SIZE
+	hex
+	default NRF_MODEM_SHMEM_CTRL_SIZE
+
+config NRF_MODEM_LIB_SHMEM_TX_SIZE
+	int "Bytes shared with the modem for sending"
+	range 1024 32768
+	default 8320
+
+config NRF_MODEM_LIB_SHMEM_RX_SIZE
+	int "Bytes shared with the modem for receiving"
+	range 2488 32768
+	default 8192
+
+config NRF_MODEM_LIB_HEAP_SIZE
+	int "The modem library's own heap"
+	range 512 4096
+	default 1024
+
+config NRF_MODEM_LIB_SENDMSG_BUF_SIZE
+	int
+	default 128
+
+config NRF_MODEM_LIB_IPC_IRQ_PRIO
+	int
+	default 1
+
+config HEAP_MEM_POOL_ADD_SIZE_NRF9X_SOCKETS_GETADDRINFO
+	int
+	default 192
+
+module = NRF_MODEM_LIB
+module-str = Modem library
+source "subsys/logging/Kconfig.template.log_config"
+
+endif
