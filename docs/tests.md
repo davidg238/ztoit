@@ -16,10 +16,11 @@ the VM and the libraries on Zephyr, not a board's radio, memory limits or driver
 | 4: `storage`, `hostname-configured`, `bitmap-slow`, `inflate` | **not in the build**: `storage` buckets, `bytemap-rectangle`, `zlib`'s run-length encoder | |
 | 2: `crypto-rsa`, `crypto-rsa-async-slow` | RSA keys in Toit's `crypto` library; TLS does not use them | [#70](https://github.com/davidg238/ztoit/issues/70) |
 | 3: `services-network`, `tls2`, `tls-ubuntu` | the harness: with its loopback driver, connections to outside are refused. The two TLS tests pass without that driver | [#61](https://github.com/davidg238/ztoit/issues/61) |
-| 2: `containers`, `program-name` | probably the harness, which runs up to 100 tests in one firmware; not traced | |
+| 2: `containers`, `program-name` | the harness: `containers` expects to be the only image and counts the others in the firmware (101 in a full run, 5 run with three others); `program-name` expects the source path that `toit run` gives a program on a PC | |
 | 2: `tls-global-cert-simple`, `tls-global-cert-slow` | they check an error's text; the port gives its code, as Toit's ESP32 build does | [#79](https://github.com/davidg238/ztoit/issues/79) |
-| 2: `number`, `rpc` | **not understood**: printing a very large float, and a timeout check | [#66](https://github.com/davidg238/ztoit/issues/66), [#67](https://github.com/davidg238/ztoit/issues/67) |
-| 2: `crypto`, `array-and-list` (time-outs) | not looked into; they may only be slow | |
+| 1: `number` | **the C library**: picolibc prints at most `DTOA_MAX_DIG` significant digits of a double and zeros after them, where the test expects all 309 digits of the largest double. The digits printed are right | [#66](https://github.com/davidg238/ztoit/issues/66) |
+| 1: `rpc` | **the test's timing**: it gives 64 calls made at once 10 ms. In that time 11 of the broker's 16 tasks had started; with 50 ms all 16 had, and the check passes | [#67](https://github.com/davidg238/ztoit/issues/67) |
+| 2: `crypto`, `array-and-list` (time-outs) | **slow, not stuck**: one of the ten passes of `test-large-array-do` takes 6 s of the runner's 40 s, and the test passes with one. `crypto` runs out of time in `md5-test`: MD5 is written in Toit and the test hashes every split of every message (not timed to its end) | |
 
 For a program on a board, the socket gaps and `storage` matter most. Over LTE there are a few more limits: see
 [boards.md](boards.md#links).
