@@ -362,3 +362,31 @@ Where the build differs from the addendum above, and why. Evidence is on #31.
   id; a flood of 1000 lines gives one `(228 lines lost)` row. Measured there: +4.8 KB flash, +1.8 KB RAM; about
   450 KB written a day by `net_cycle` and `hello31`, seven ring rotations; printing costs about 2% over the UART.
   Not shown: the cut on hardware, the ESP32's UART drop count, a ring partition that held other data.
+
+## Addendum 2026-12-27: a refusal is remembered per name (#85)
+
+**The fault, read from the code.** A refusal lived in `agent/stage`, the one record that also holds the fetch. A
+second refused goal took the record, so the first was forgotten and came again at the next pull:
+- two goals too big for staging: `consider` erased staging before it looked at the size, `refuse` erased it again
+  and asked for a pull from 0, so every check-in erased staging four times;
+- two goals verified but refused at boot (`refuse_staged`): fetch, reboot, refuse, in turn, without end.
+
+**The rule.** A refusal is remembered per name, by the refused image's hash, until the goal of that name changes.
+
+- **Record:** `agent/refused/<name>`, the hash. `agent/stage` holds only a fetch: fetching or verified.
+  `STAGE_REFUSED` goes; a stage record read with any other state counts as nothing staged (a node that held a
+  refusal fetches that goal once more and refuses it again).
+- **Written** by the agent's `refuse` and the boot's `refuse_staged`, which then clear `agent/stage`.
+- **Read** by `consider`: a goal whose hash is the refused one is not fetched. And by `obs_lifecycle`: `#refused`
+  while the name has a record (#38, as before).
+- **Cleared** when a fetch starts under that name (a new goal), or when the goal is the installed image again.
+- **Staging is erased in one place**, when a fetch starts. `refuse` does not erase, and the size is checked
+  before the erase, so a refusal costs one settings write and no erase.
+- **The decision is plain C**, `goal.c`: from the goal, the stage, the installed record and the refused hash to
+  one of: nothing, drop the fetch, start a fetch, refuse as too big. `consider` acts on the answer. This is what
+  the host test drives: two goals refused, pulled again and again, must settle with no further erase or write.
+
+**Costs and limits.** One settings record per refused name, removed only by a new goal of that name; a goal that
+is deleted leaves it (nothing uninstalls yet). A refusal that depends on the node's state ("no room in the
+registry", a flash error) is still not retried until the goal changes (#39). The ignored results of the
+settings writes are #86, not changed here.
