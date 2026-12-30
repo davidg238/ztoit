@@ -324,7 +324,14 @@ Upstream's `uart_zephyr.cc` is not taken: it is Nordic-only (asserts nRF5340, as
   factory firmware's settings had survived our flashes and hidden that. `board.c` sets the enable bit of each
   (`0x2B`, `0x07`), keeps the chip's own voltage and charge limits, and never writes the BUCK registers.
 - **Power, as tested 2026-12-26:** a cold start on USB works, with or without a battery fitted. A start without USB and
-  charging are untested: the board's battery is dead (10 mV) and removed until a replacement comes (#74).
+  charging are untested: the board's battery reads 10 mV at its plug and is removed until a replacement comes (#74).
+- **Battery, 2026-12-29:** the cell itself (LP803448, 1350 mAh) reads 3.00 V at its tabs, so the 10 mV is probably its
+  protection board having disconnected it; not proven, and no recovery was tried. Replacement chosen: Jauch
+  LP523450JU+PCM+JST PHR-3 70MM ([datasheet](https://www.jauch.com/downloadfile/63bedb31cabb36c600600ee0ce09460cb/lp523450jupcmjst_phr-3_70mm.pdf)),
+  1000 mAh, 10K NTC (B 3435), outside the case because its 53 mm maximum exceeds the 50 mm inside. Plan: solder the
+  old plug's leads to a JST S3B-PH-K-S header by colour. J3 (Nordic's schematic): 1 GND, 2 thermistor, 3 battery +.
+  Before any battery is connected: read the ADP5360's charge voltage over USB. `board.c` enables the charger at boot
+  without setting it, and the pack's limit is 4.2 V.
 - **Console:** `uart0`, which the nRF52840's factory bridge firmware passes to USB. Fallback: RTT over SWD.
 - **Flash:** app, then `toit_partition`, then storage; sizes are in the board overlay. The heap starts at the XIAO's.
 - **Random numbers:** Zephyr 4.5 has no entropy driver for the secure nRF9160, so stage 1 uses the timer generator, as
